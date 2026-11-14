@@ -70,7 +70,7 @@ if (is_post() && ($_POST['_action'] ?? '') === 'save') {
             json_response(['success' => false, 'message' => 'A selected product no longer exists.']);
         }
         $items[] = ['pid' => $pid, 'qty' => $qty, 'price' => $price, 'disc' => $disc];
-        $subtotal += max(0, $qty * $price - $disc);
+        $subtotal += max(0, money_line_subtotal($qty, $price, $disc));
     }
     if (!$items) {
         json_response(['success' => false, 'message' => 'Add at least one product line.']);

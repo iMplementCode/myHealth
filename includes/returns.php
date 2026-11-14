@@ -425,9 +425,9 @@ function return_shortfall_value(array $lines): float
 {
     $total = 0.0;
     foreach ($lines as $l) {
-        $total += (float) $l['quantity'] * (float) $l['unit_price'];
+        $total += money_line_subtotal((float) $l['quantity'], (float) $l['unit_price']);
     }
-    return round($total, 2);
+    return money_round($total);
 }
 
 /** Status tones shared by the credit-note and return-note lists. */

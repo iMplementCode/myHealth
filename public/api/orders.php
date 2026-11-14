@@ -223,7 +223,7 @@ try {
             ? (float) $product['discount_price']
             : (float) $product['selling_price'];
         $resolved[] = ['product_id' => (int) $product['product_id'], 'qty' => $qty, 'price' => $price];
-        $subtotal  += $qty * $price;
+        $subtotal  += money_line_subtotal((float) $qty, (float) $price);
     }
 
     // ── Create the order ────────────────────────────────────

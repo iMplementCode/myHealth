@@ -80,7 +80,7 @@ if (is_post() && ($_POST['_action'] ?? '') === 'save') {
             json_response(['success' => false, 'message' => 'A selected product no longer exists.']);
         }
         $items[$pid] = ['qty' => $qty, 'price' => $price];
-        $subtotal   += $qty * $price;
+        $subtotal   += money_line_subtotal($qty, $price);
     }
     if (!$items) {
         json_response(['success' => false, 'message' => 'Add at least one product line.']);
@@ -207,7 +207,7 @@ if (is_post() && ($_POST['_action'] ?? '') === 'edit') {
             )]);
         }
         $items[$pid] = ['qty' => $qty, 'price' => $price];
-        $subtotal   += $qty * $price;
+        $subtotal   += money_line_subtotal($qty, $price);
     }
     if (!$items) {
         json_response(['success' => false, 'message' => 'A purchase order needs at least one product line.']);

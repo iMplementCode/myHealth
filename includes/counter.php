@@ -172,7 +172,27 @@ function counter_complete(array $lines, array $sale): array
     $needRx = [];
     foreach ($lines as $i => $line) {
         $pid = (int) ($line['product_id'] ?? 0);
-        $qty = (float) ($line['quantity'] ?? 0);
+
+        /*  Rounded to the precision the column holds, here at the
+         *  door, rather than left to the INSERT.
+         *
+         *  invoice_items.quantity is numeric(12,3) and unit_price is
+         *  numeric(12,2), and subtotal is GENERATED ALWAYS AS
+         *  (quantity * unit_price) - discount — so the database
+         *  computes each line from the values AFTER it has rounded
+         *  them. The header total was computed here from the values
+         *  BEFORE. Two different numbers from the same sale.
+         *
+         *  Measured: 3 @ 33.335 billed a total of 100.01 while the
+         *  only line on the invoice read 3 × 33.34 = 100.02, and
+         *  0.3333 @ 100.00 billed 33.33 against a line of 33.30.
+         *  The customer was charged the header, the invoice was
+         *  stamped paid, and the printed document did not add up —
+         *  on a tax document, in front of the customer.
+         *
+         *  Rounding first means the figure billed is the sum of the
+         *  figures stored, by construction rather than by luck.   */
+        $qty = qty_round((float) ($line['quantity'] ?? 0));
 
         if ($pid <= 0 || $qty <= 0) {
             return $fail('Line ' . ($i + 1) . ' has no medicine or no quantity.');
@@ -199,9 +219,11 @@ function counter_complete(array $lines, array $sale): array
          *  discount, but never below nothing and never silently
          *  absent — a blank price box must not become a free box
          *  of antibiotics. */
-        $price = array_key_exists('unit_price', $line) && $line['unit_price'] !== ''
-            ? (float) $line['unit_price']
-            : (float) $p['selling_price'];
+        $price = money_round(
+            array_key_exists('unit_price', $line) && $line['unit_price'] !== ''
+                ? (float) $line['unit_price']
+                : (float) $p['selling_price']
+        );
         if ($price < 0) {
             return $fail('Line ' . ($i + 1) . ' has a price below zero.');
         }
@@ -255,10 +277,15 @@ function counter_complete(array $lines, array $sale): array
         //  document_sequences, and a rollback takes that increment
         //  with it. So a sale refused for short stock leaves no gap
         //  in the numbering.
+        /*  Each line rounded the way the generated column rounds
+         *  it, then summed — not the sum of the raw products. The
+         *  two differ whenever a line's product needs more than two
+         *  decimal places, which is most of the time. */
         $subtotal = 0.0;
         foreach ($clean as $l) {
-            $subtotal += $l['quantity'] * $l['unit_price'];
+            $subtotal += money_line_subtotal($l['quantity'], $l['unit_price']);
         }
+        $subtotal = money_round($subtotal);
 
         $number = next_document_number('invoices', 'invoice_number', 'INV');
         /*  The patient is optional and stays optional. Somebody

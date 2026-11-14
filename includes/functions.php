@@ -628,6 +628,58 @@ function require_tables(string ...$tables): void
  * changing it is a one-line change rather than a hunt through
  * twenty files.
  */
+/* ─────────────────────────────────────────────────────────────
+ *  Money, at the precision the columns actually hold
+ * ────────────────────────────────────────────────────────────
+ *  Every line table in this system stores its subtotal as a
+ *  GENERATED ALWAYS column — invoice_items, quote_items,
+ *  sales_order_items, credit_note_items, purchase_order_items,
+ *  grn_items and debit_note_items all compute
+ *  (quantity * unit_price) - discount and store the result in a
+ *  numeric(_,2). So the database rounds the quantity to three
+ *  places and the price to two BEFORE it multiplies, and rounds
+ *  the product again on the way in.
+ *
+ *  Eight places in this application added up a document total in
+ *  PHP from the values as typed, which are not those values. The
+ *  two answers differ whenever a line needs a third decimal place,
+ *  and a document whose lines do not sum to its total is a dispute
+ *  with a customer, not a rounding curiosity. Measured on the
+ *  till: 3 @ 33.335 billed 100.01 against a single line reading
+ *  100.02, and an eight-line sale was out by 0.12.
+ *
+ *  So the arithmetic is done here, once, the way the database does
+ *  it. Where a value is already at the right scale this changes
+ *  nothing; where it is not, the figure billed is the sum of the
+ *  figures stored.
+ * ──────────────────────────────────────────────────────────── */
+
+/** Decimal places for money columns, and for quantity columns. */
+const MONEY_DP = 2;
+const QTY_DP   = 3;
+
+/** Round a money figure to the precision a money column holds. */
+function money_round(float $amount): float
+{
+    return round($amount, MONEY_DP);
+}
+
+/** Round a quantity to the precision a quantity column holds. */
+function qty_round(float $quantity): float
+{
+    return round($quantity, QTY_DP);
+}
+
+/**
+ * One line's subtotal, rounded exactly as the generated column
+ * will round it, so a total summed from these matches the stored
+ * lines rather than approximating them.
+ */
+function money_line_subtotal(float $quantity, float $price, float $discount = 0.0): float
+{
+    return money_round(qty_round($quantity) * money_round($price) - money_round($discount));
+}
+
 const PER_PAGE_DEFAULT = 10;
 
 /** Largest page a user may ask for, so a URL cannot fetch everything. */

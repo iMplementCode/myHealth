@@ -92,7 +92,7 @@ if (is_post() && ($_POST['_action'] ?? '') === 'save') {
             'note'        => trim((string) ($_POST['reason_description'][$i] ?? '')),
             'cost'        => $cost,
         ];
-        $total += $qty * $cost;
+        $total += money_line_subtotal($qty, $cost);
     }
 
     if (!$lines) {
