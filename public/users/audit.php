@@ -128,7 +128,8 @@ if (wants_export()) {
         // means by "export" — but capped, because the trail grows
         // without bound and a spreadsheet of a million rows helps
         // nobody.
-        'rows' => db_all("$selectSql ORDER BY a.created_at DESC, a.log_id DESC LIMIT 5000", $params),
+        'rows' => db_all("$selectSql ORDER BY a.created_at DESC, a.log_id DESC
+                          LIMIT " . (EXPORT_ROW_CAP + 1), $params),
     ]]);
 }
 

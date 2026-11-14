@@ -735,7 +735,8 @@ if (wants_export()) {
                LEFT JOIN suppliers s ON s.supplier_id = po.supplier_id
                LEFT JOIN users u ON u.user_id = po.issued_by
              $whereSql
-             ORDER BY po.issue_date DESC, po.po_id DESC",
+             ORDER BY po.issue_date DESC, po.po_id DESC
+          LIMIT " . (EXPORT_ROW_CAP + 1),
             $params
         ),
         'total' => true,

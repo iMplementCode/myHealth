@@ -161,7 +161,8 @@ if (wants_export()) {
             ['label' => 'Tax PIN',  'key' => 'tax_pin'],
             ['label' => 'Status',  'key' => 'is_active', 'value' => fn($r) => $r['is_active'] ? 'Active' : 'Inactive'],
         ],
-        'rows' => db_all("SELECT c.* FROM customers c $whereSql ORDER BY c.customer_id DESC", $params),
+        'rows' => db_all("SELECT c.* FROM customers c $whereSql ORDER BY c.customer_id DESC
+          LIMIT " . (EXPORT_ROW_CAP + 1), $params),
     ]]);
 }
 

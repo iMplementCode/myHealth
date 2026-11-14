@@ -370,7 +370,8 @@ if (wants_export()) {
                FROM cash_transactions t
                JOIN cash_accounts a ON a.cash_account_id = t.cash_account_id
              " . ($whereSql ? str_replace('b.', 't.', $whereSql) : '') . "
-             ORDER BY t.txn_date $sortSql, t.cash_txn_id $sortSql",
+             ORDER BY t.txn_date $sortSql, t.cash_txn_id $sortSql
+             LIMIT " . (EXPORT_ROW_CAP + 1),
             $params
         ),
         'total' => true,

@@ -356,7 +356,8 @@ if (wants_export() || ($_GET['export'] ?? '') === 'excel') {
             "SELECT p.product_id, p.name, p.sku, p.barcode, p.product_type, c.name AS category_name,
                     s.name AS supplier_name, p.cost_price, p.selling_price, p.stock_quantity,
                     u.abbreviation AS uom_abbr, p.low_quantity_threshold, p.is_active
-             $selectSql ORDER BY $orderBy",
+             $selectSql ORDER BY $orderBy
+          LIMIT " . (EXPORT_ROW_CAP + 1),
             $params
         ),
         'total' => true,

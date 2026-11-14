@@ -75,7 +75,8 @@ if (wants_export()) {
            LEFT JOIN suppliers s ON s.supplier_id = e.supplier_id
            LEFT JOIN users u ON u.user_id = e.created_by
            $whereSql
-          ORDER BY e.expense_date DESC, e.expense_id DESC",
+          ORDER BY e.expense_date DESC, e.expense_id DESC
+          LIMIT " . (EXPORT_ROW_CAP + 1),
         $params
     );
 
@@ -87,7 +88,8 @@ if (wants_export()) {
            JOIN expense_categories c ON c.category_id = e.category_id
            $whereSql
           GROUP BY c.name
-          ORDER BY amount DESC",
+          ORDER BY amount DESC
+          LIMIT " . (EXPORT_ROW_CAP + 1),
         $params
     );
 

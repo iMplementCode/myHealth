@@ -135,7 +135,8 @@ if (wants_export()) {
                LEFT JOIN customers c ON c.customer_id = i.customer_id
                LEFT JOIN proforma_invoices pi ON pi.pi_id = i.pi_id
                $whereSql
-              ORDER BY i.issue_date DESC, i.invoice_id DESC",
+              ORDER BY i.issue_date DESC, i.invoice_id DESC
+              LIMIT " . (EXPORT_ROW_CAP + 1),
             $params
         ),
         'total' => true,

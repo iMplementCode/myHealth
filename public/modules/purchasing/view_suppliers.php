@@ -164,7 +164,8 @@ if (wants_export()) {
             ['label' => 'Location', 'key' => 'location'],
             ['label' => 'Status',   'key' => 'is_active', 'value' => fn($r) => $r['is_active'] ? 'Active' : 'Inactive'],
         ],
-        'rows' => db_all("SELECT s.* FROM suppliers s $whereSql ORDER BY s.name", $params),
+        'rows' => db_all("SELECT s.* FROM suppliers s $whereSql ORDER BY s.name
+          LIMIT " . (EXPORT_ROW_CAP + 1), $params),
     ]]);
 }
 

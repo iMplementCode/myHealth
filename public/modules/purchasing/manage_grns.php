@@ -627,7 +627,8 @@ if (wants_export()) {
                LEFT JOIN purchase_orders po ON po.po_id = g.po_id
                LEFT JOIN users u ON u.user_id = g.received_by
              $whereSql
-             ORDER BY g.receipt_date DESC, g.grn_id DESC",
+             ORDER BY g.receipt_date DESC, g.grn_id DESC
+          LIMIT " . (EXPORT_ROW_CAP + 1),
             $params
         ),
         'total' => true,

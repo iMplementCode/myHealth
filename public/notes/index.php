@@ -54,7 +54,8 @@ if (wants_export()) {
         "SELECT n.title, n.category, n.visibility, n.is_pinned, n.body, n.created_at, n.updated_at,
                 TRIM(CONCAT(u.first_name, ' ', u.last_name)) AS author_name
            FROM notes n LEFT JOIN users u ON u.user_id = n.created_by
-           $whereSql $orderSql",
+           $whereSql $orderSql
+           LIMIT " . (EXPORT_ROW_CAP + 1),
         $params
     );
     export_deliver(export_filename('notes'), [[

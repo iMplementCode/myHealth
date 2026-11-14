@@ -171,7 +171,8 @@ if (wants_export()) {
              LEFT JOIN cash_accounts a ON a.cash_account_id = p.cash_account_id
              LEFT JOIN users u ON u.user_id = p.recorded_by
              $whereSql
-             ORDER BY p.payment_date DESC, p.payment_id DESC",
+             ORDER BY p.payment_date DESC, p.payment_id DESC
+          LIMIT " . (EXPORT_ROW_CAP + 1),
             $params
         ),
         'total' => true,
