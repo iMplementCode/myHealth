@@ -102,19 +102,34 @@ if ($uploadOn && $v['state'] !== 'patched') {
         'fail',
         'session.upload_progress is on, and PHP is not known to be patched',
         'This is the path CVE-2026-109619 uses. Switching it off does not fix the other '
-        . 'flaw and is not a substitute for upgrading, but it closes one of the two doors '
-        . 'in the time it takes to arrange the upgrade. Nothing in this application uses '
+        . 'October flaw and is not a substitute for upgrading, but it closes one of the two '
+        . 'doors in the time it takes to arrange the upgrade — and it is also the only '
+        . 'published mitigation for CVE-2026-115560, a third flaw in the same feature with '
+        . 'no fixed PHP release as of 14 November 2026. Nothing in this application uses '
         . 'the feature.',
         'session.upload_progress.enabled = 0 in php.ini or the php-fpm pool, then restart '
-        . 'PHP. Then upgrade anyway.'
+        . 'PHP. Then upgrade anyway, and leave the setting off afterwards.'
     );
 } elseif ($uploadOn) {
+    /*  Used to be a warn, on the grounds that a patched PHP made it
+     *  "no longer urgent". That stopped being true when
+     *  CVE-2026-115560 was disclosed: it is a third flaw in this same
+     *  feature, and there is no PHP release that fixes it, so on a
+     *  fully patched server this setting is the only thing standing
+     *  in the way. Telling somebody it was not urgent was the
+     *  specific wrong answer. */
     finding(
-        'warn',
+        'fail',
         'session.upload_progress is on',
-        'PHP is patched, so this is no longer urgent. The feature is still unused by this '
-        . 'application and is still a moving part that does not need to be moving.',
-        'session.upload_progress.enabled = 0 in php.ini or the php-fpm pool.'
+        'PHP is patched against the October pair, but CVE-2026-115560 is a third flaw in '
+        . 'this same feature and has no fixed release as of 14 November 2026, so being up '
+        . 'to date does not cover it. This setting is its only published mitigation. '
+        . 'Reportedly it also needs a non-default session.serialize_handler, which this '
+        . 'application does not set — but the feature is unused here either way, so there '
+        . 'is nothing to weigh against switching it off. See docs/php2shell.md, which '
+        . 'records how well sourced that is.',
+        'session.upload_progress.enabled = 0 in php.ini or the php-fpm pool, then restart '
+        . 'PHP. Leave it off.'
     );
 } else {
     finding('ok', 'session.upload_progress is off', '');

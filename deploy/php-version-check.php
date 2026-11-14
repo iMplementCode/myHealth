@@ -204,16 +204,38 @@ if (PHP_SAPI === 'cli' && isset($argv[0]) && realpath($argv[0]) === realpath(__F
         echo "  PHP is the only complete fix; there is no setting that closes both.\n";
     }
 
+    /*  Reported alongside upload progress because CVE-2026-115560 is
+     *  said to need a non-default serialize handler as well, so the
+     *  two together are what decides whether that one can apply
+     *  here. Printed rather than judged: this script does not know
+     *  whether the application switches handlers at runtime. */
+    $serialize = (string) ini_get('session.serialize_handler');
+
     echo "\n  session.upload_progress.enabled is "
        . ($uploadOn ? "ON\n" : "off\n");
+    echo '  session.serialize_handler is       ' . ($serialize !== '' ? $serialize : '(unset)')
+       . ($serialize === 'php' ? "   (PHP's default)\n" : "   (NOT the default)\n");
+
     if ($uploadOn) {
-        echo "    Turning it off closes one of the two paths (CVE-2026-109619)\n";
-        echo "    and nothing in this application uses it. It is worth doing as a\n";
-        echo "    stop-gap while an upgrade is arranged — it is NOT a substitute\n";
-        echo "    for one, and it does nothing about CVE-2026-109618.\n";
+        echo "\n    Turn it off. It closes one of the two October paths\n";
+        echo "    (CVE-2026-109619), nothing in this application uses it, and it\n";
+        echo "    is ALSO the only published mitigation for CVE-2026-115560 — a\n";
+        echo "    third flaw in the same feature with no fixed PHP release as of\n";
+        echo "    14 Nov 2026. It is not a substitute for upgrading, which is what\n";
+        echo "    closes CVE-2026-109618.\n";
         echo "    Set  session.upload_progress.enabled = 0  in php.ini, or in the\n";
         echo "    php-fpm pool, then restart PHP.\n";
+    } else {
+        echo "\n    Leave it off, including after you upgrade. CVE-2026-115560, a\n";
+        echo "    third flaw in this same feature, has no fixed PHP release as of\n";
+        echo "    14 Nov 2026, and this setting is its only published mitigation.\n";
+        if ($serialize !== '' && $serialize !== 'php') {
+            echo "    Note also that session.serialize_handler is not PHP's default\n";
+            echo "    here, which is one of that flaw's reported preconditions.\n";
+        }
     }
+    echo "\n  See docs/php2shell.md for how well sourced the CVE-2026-115560\n";
+    echo "  guidance is — it was written without reach to php.net.\n";
     echo "\n";
 
     exit($v['state'] === 'patched' ? 0 : 1);

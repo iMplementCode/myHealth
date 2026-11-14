@@ -193,17 +193,68 @@ supported one is the answer.
 
 ---
 
-## The stop-gap, for the hours in between
-
-If you cannot redeploy immediately, this closes **one** of the two
-paths (CVE-2026-109619). Nothing in myHealth uses the feature, so
-turning it off costs you nothing.
+## Turn off session upload progress, and leave it off
 
 ```ini
 session.upload_progress.enabled = 0
 ```
 
-Put it in `php.ini`, or in the php-fpm pool, and restart PHP.
+Put it in `php.ini`, or in the php-fpm pool, and restart PHP. Nothing
+in myHealth uses the feature, so turning it off costs you nothing.
+
+This started life as a stop-gap for the hours before an upgrade. It is
+not one any more, and the difference matters: **do not remove this
+setting after upgrading.**
+
+### Why it is now permanent: CVE-2026-115560
+
+A third flaw in the same feature was disclosed after the October
+release, and as of 14 November 2026 **there is no PHP version that
+fixes it.** The reported mitigation is this same setting, so for this
+one the setting is not a stop-gap standing in for a patch — it is the
+only answer there is.
+
+Anybody who upgrades to 8.3.36 and then takes the line back out, on
+the reasonable belief that a patched PHP no longer needs it, re-opens
+this. Hence the heading.
+
+What the reports say the flaw needs, all three together:
+
+* a non-default `session.serialize_handler` set in configuration,
+* a switch back to the `php` handler at runtime, and
+* upload progress still enabled.
+
+**myHealth does not meet the first two.** Its `session.serialize_handler`
+is PHP's default `php`, nothing in the application sets another, and
+nothing calls `session_module_name()`. The custom handler in
+`includes/session_store.php` is a *save* handler registered through
+`session_set_save_handler()` — a different setting that plays no part
+in this. So on a default install the application appears not to be
+exposed even with upload progress on. Keep the setting anyway: it is
+free, it closes CVE-2026-109619 regardless, and "appears not to be
+exposed" is a worse thing to rely on than a line in a config file.
+
+### How confident is the above
+
+Less than the rest of this page, and deliberately marked so.
+
+`php.net` is not reachable from the environment this was written in,
+so none of it was read from the advisory itself. It comes from
+secondary write-ups, which agree with each other on the mitigation,
+on the three preconditions, and on there being no fixed release yet,
+and which report no known exploitation and no public proof of
+concept. They do not agree on a severity score, and some describe
+PHP's own advisory as informational, calling it an unlikely vector in
+rare set-ups.
+
+Before acting on anything in this section beyond "leave the setting
+off", read <https://www.php.net/security-advisories> yourself. The
+setting itself needs no such confidence: it was already required by
+CVE-2026-109619.
+
+---
+
+## What the setting does and does not fix
 
 Be clear about what this is and is not:
 
