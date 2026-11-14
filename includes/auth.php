@@ -546,6 +546,12 @@ function password_policy_check(string $password, array $personal = []): ?string
 define('REMEMBER_COOKIE', 'implement_erp_remember');
 define('REMEMBER_LIFETIME', 60 * 60 * 24 * 30); // 30 days
 
+/*  How long the just-replaced validator stays acceptable after a
+ *  rotation. Long enough for requests a browser issued together to
+ *  arrive over a slow connection; short enough that it is nothing
+ *  against the thirty-day life of the cookie it protects. */
+define('REMEMBER_ROTATION_GRACE', 30); // seconds
+
 function auth_issue_remember_token(int $userId, ?string $selector = null): void
 {
     try {
@@ -557,13 +563,21 @@ function auth_issue_remember_token(int $userId, ?string $selector = null): void
         // Reusing the selector rotates the token in place, which is
         // what makes replay detectable: one selector, one validator,
         // and a mismatch means two browsers hold the same cookie.
+        /*  On rotation the validator being replaced is kept, with
+         *  the time it was replaced. auth_try_remember() accepts it
+         *  for REMEMBER_ROTATION_GRACE seconds afterwards, because a
+         *  browser firing two requests at once presents it a few
+         *  milliseconds later and is not a thief. See migration 070. */
         db_run(
-            "INSERT INTO remember_tokens (selector, validator_hash, user_id, expires_at, last_used_at, ip_address)
-             VALUES (:s, :v, :u, :e, NOW(), :ip)
+            "INSERT INTO remember_tokens
+                (selector, validator_hash, user_id, expires_at, last_used_at, ip_address, rotated_at)
+             VALUES (:s, :v, :u, :e, NOW(), :ip, NOW())
              ON CONFLICT (selector) DO UPDATE
-                SET validator_hash = EXCLUDED.validator_hash,
+                SET previous_validator_hash = remember_tokens.validator_hash,
+                    validator_hash = EXCLUDED.validator_hash,
                     expires_at     = EXCLUDED.expires_at,
                     last_used_at   = NOW(),
+                    rotated_at     = NOW(),
                     ip_address     = EXCLUDED.ip_address",
             [
                 ':s' => $selector, ':v' => $hash, ':u' => $userId, ':e' => $expires,
@@ -628,9 +642,49 @@ function auth_try_remember(): void
         return;
     }
 
-    if (!hash_equals($token['validator_hash'], hash('sha256', $validator))) {
-        // A known selector with a stale validator: the cookie has
-        // been copied. Burn the whole family.
+    $presented = hash('sha256', $validator);
+    $matches   = hash_equals($token['validator_hash'], $presented);
+
+    /*  The validator this row held a moment ago is also acceptable,
+     *  briefly.
+     *
+     *  Rotating on every use means two requests leaving one browser
+     *  together cannot both present the current validator: the
+     *  first rotates it, and the second — already in flight —
+     *  arrives holding the one it replaced. Treating that as theft
+     *  signed the user out of every device they owned and logged
+     *  them as the thief. Measured on two simultaneous requests
+     *  with one cookie.
+     *
+     *  The window is seconds, against a cookie that lives thirty
+     *  days, so a copy used later still fails: either it presents a
+     *  validator that is not the most recent one, or it presents
+     *  the previous one long after rotated_at. Both are burned, as
+     *  before.                                                    */
+    if (!$matches
+        && !empty($token['previous_validator_hash'])
+        && !empty($token['rotated_at'])
+        && hash_equals((string) $token['previous_validator_hash'], $presented)
+        && (time() - strtotime((string) $token['rotated_at'])) <= REMEMBER_ROTATION_GRACE) {
+
+        //  A concurrent request from the same browser. Sign it in,
+        //  but do NOT rotate again — the cookie the browser already
+        //  holds is the one the other request set, and replacing it
+        //  here would invalidate that.
+        if (!$token['is_active']) {
+            auth_clear_remember_token();
+            return;
+        }
+        auth_establish_session($token);
+        audit_log('auth.login_remembered', 'users', $token['user_id'],
+                  ['ip' => client_ip(), 'concurrent' => true]);
+        return;
+    }
+
+    if (!$matches) {
+        // A known selector with a stale validator, outside the
+        // rotation window: the cookie has been copied. Burn the
+        // whole family.
         try {
             db_run("DELETE FROM remember_tokens WHERE user_id = :u", [':u' => $token['user_id']]);
         } catch (Throwable $e) {
