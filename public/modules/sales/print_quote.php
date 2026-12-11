@@ -3,7 +3,7 @@ require_once __DIR__ . '/../bootstrap.php';
 require_once __DIR__ . '/../../../includes/document_pdf.php';
 // ============================================================
 //  Print Quotation (PDF)
-//  Run AI Technologies | Dompdf + PostgreSQL
+//  myHealth Pharmacy & Hospital | Dompdf + PostgreSQL
 // ============================================================
 
 

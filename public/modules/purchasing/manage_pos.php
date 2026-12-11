@@ -22,7 +22,7 @@ require_once __DIR__ . '/../../../includes/uploads.php';
 // Purchasing is a Manager's module: the menu has always hidden it
 // from everyone else, but hiding a link is not access control —
 // the page was reachable by anyone who knew the URL.
-require_role(ROLE_MANAGER);
+require_role(ROLE_MANAGER, ROLE_PHARMACIST);
 
 /* ── AJAX: create a purchase order (document builder) ─────── */
 // Totals are recalculated server-side; the browser's numbers are

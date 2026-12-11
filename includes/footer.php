@@ -30,7 +30,7 @@ $inlineData  = $inlineData  ?? [];
         <footer class="app-foot">
             <span>&copy; <?= date('Y') ?> <?= e(APP_NAME) ?></span>
             <span class="app-foot-sep">·</span>
-            <span>Pharmacy &amp; Dispensary</span>
+            <span>Pharmacy &amp; Hospital Clinical System</span>
         </footer>
     </div><!-- /.app-main -->
 </div><!-- /.app-shell -->

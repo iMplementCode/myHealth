@@ -41,6 +41,7 @@ require_once __DIR__ . '/pharmacy.php';
 //  written without one.
 require_once __DIR__ . '/documents.php';
 require_once __DIR__ . '/patients.php';
+require_once __DIR__ . '/prescriptions.php';
 
 /** How the counter takes money. Keys must satisfy the CHECK on invoice_payments.method. */
 const COUNTER_METHODS = [
@@ -244,7 +245,13 @@ function counter_complete(array $lines, array $sale): array
                        . 'Put the whole quantity on one line.');
         }
 
-        $clean[] = ['product_id' => $pid, 'quantity' => $qty, 'unit_price' => $price];
+        $clean[] = [
+            'product_id'          => $pid,
+            'quantity'            => $qty,
+            'unit_price'          => $price,
+            'controlled'          => !empty($p['controlled_schedule']),
+            'dosage_instructions' => mb_substr(trim((string) ($line['dosage_instructions'] ?? '')), 0, 255) ?: null,
+        ];
         $wants[$pid] = $qty;
     }
 
@@ -256,8 +263,20 @@ function counter_complete(array $lines, array $sale): array
         return $fail('That patient record could not be found.');
     }
 
-    $prescriber = trim((string) ($sale['prescriber'] ?? ''));
-    $rxRef      = trim((string) ($sale['prescription_ref'] ?? ''));
+    $visitId = (int) ($sale['visit_id'] ?? 0) ?: null;
+    if ($visitId !== null && !db_value('SELECT 1 FROM visits WHERE visit_id = :v', [':v' => $visitId])) {
+        $visitId = null;
+    }
+
+    $prescriptionId = (int) ($sale['prescription_id'] ?? 0) ?: null;
+    if ($prescriptionId !== null && (!table_exists('prescriptions')
+        || !db_value('SELECT 1 FROM prescriptions WHERE prescription_id = :rx', [':rx' => $prescriptionId]))) {
+        $prescriptionId = null;
+    }
+
+    $prescriber  = trim((string) ($sale['prescriber'] ?? ''));
+    $rxRef       = trim((string) ($sale['prescription_ref'] ?? ''));
+    $witnessedBy = mb_substr(trim((string) ($sale['witnessed_by'] ?? '')), 0, 160);
     if ($needRx && $prescriber === '') {
         return $fail(implode(' and ', array_unique($needRx))
                    . ' needs a prescription. Record who prescribed it before selling it.');
@@ -269,18 +288,6 @@ function counter_complete(array $lines, array $sale): array
 
     $pdo->beginTransaction();
     try {
-        // ── The invoice, first, so the stock has something to
-        //    point at ──
-        //
-        //  Nothing is burned by doing this before the stock check:
-        //  next_document_number() increments a row in
-        //  document_sequences, and a rollback takes that increment
-        //  with it. So a sale refused for short stock leaves no gap
-        //  in the numbering.
-        /*  Each line rounded the way the generated column rounds
-         *  it, then summed — not the sum of the raw products. The
-         *  two differ whenever a line's product needs more than two
-         *  decimal places, which is most of the time. */
         $subtotal = 0.0;
         foreach ($clean as $l) {
             $subtotal += money_line_subtotal($l['quantity'], $l['unit_price']);
@@ -288,22 +295,34 @@ function counter_complete(array $lines, array $sale): array
         $subtotal = money_round($subtotal);
 
         $number = next_document_number('invoices', 'invoice_number', 'INV');
-        /*  The patient is optional and stays optional. Somebody
-         *  buying plasters is not an encounter, and making them
-         *  one to satisfy a column would fill the register with
-         *  people who were never treated. */
-        $patientCol = column_exists('invoices', 'patient_id') ? ', patient_id' : '';
-        $patientVal = $patientCol !== '' ? ', :patient' : '';
+        $extraCols = '';
+        $extraVals = '';
+        $extraBind = [];
+        if (column_exists('invoices', 'patient_id')) {
+            $extraCols .= ', patient_id';
+            $extraVals .= ', :patient';
+            $extraBind[':patient'] = $patientId;
+        }
+        if (column_exists('invoices', 'visit_id')) {
+            $extraCols .= ', visit_id';
+            $extraVals .= ', :visit';
+            $extraBind[':visit'] = $visitId;
+        }
+        if (column_exists('invoices', 'prescription_id')) {
+            $extraCols .= ', prescription_id';
+            $extraVals .= ', :rxid';
+            $extraBind[':rxid'] = $prescriptionId;
+        }
 
         $stmt = $pdo->prepare(
             "INSERT INTO invoices
                 (invoice_number, customer_id, issued_by, issue_date, due_date,
                  subtotal, discount_amount, tax_amount, tax_rate, total_amount,
-                 status, prescriber, prescription_ref$patientCol)
+                 status, prescriber, prescription_ref$extraCols)
              VALUES
                 (:num, :cust, :user, CURRENT_DATE, CURRENT_DATE,
                  :sub, 0, 0, 0, :total,
-                 'paid', :presc, :ref$patientVal)
+                 'paid', :presc, :ref$extraVals)
              RETURNING invoice_id"
         );
         $stmt->execute([
@@ -314,28 +333,57 @@ function counter_complete(array $lines, array $sale): array
             ':total' => $subtotal,
             ':presc' => $prescriber !== '' ? $prescriber : null,
             ':ref'   => $rxRef !== '' ? $rxRef : null,
-        ] + ($patientCol !== '' ? [':patient' => $patientId] : []));
+        ] + $extraBind);
         $invoiceId = (int) $stmt->fetchColumn();
 
         // ── Stock, out of named batches, oldest expiry first ──
         $alloc = batch_allocate_many($wants, 'invoices', $invoiceId, $uid);
         if (!$alloc['ok']) {
-            //  Refused, not thrown: this is the shop being short of
-            //  stock, which is ordinary, and the pharmacist needs
-            //  the sentence rather than an error page.
             $pdo->rollBack();
             return $fail($alloc['message']);
         }
 
+        // Record witness sign-off on controlled-substance allocations when given.
+        if ($witnessedBy !== '' && column_exists('batch_allocations', 'witnessed_by')) {
+            $controlledPids = array_values(array_map(
+                static fn(array $l): int => $l['product_id'],
+                array_filter($clean, static fn(array $l): bool => !empty($l['controlled']))
+            ));
+            if ($controlledPids) {
+                $inSql = implode(',', array_map('intval', $controlledPids));
+                db_run(
+                    "UPDATE batch_allocations
+                        SET witnessed_by = :w, witnessed_at = NOW()
+                      WHERE reference_table = 'invoices'
+                        AND reference_id = :inv
+                        AND product_id IN ($inSql)",
+                    [':w' => $witnessedBy, ':inv' => $invoiceId]
+                );
+            }
+        }
+
+        $hasDosage = column_exists('invoice_items', 'dosage_instructions');
         $lineStmt = $pdo->prepare(
-            'INSERT INTO invoice_items (invoice_id, product_id, quantity, unit_price, discount)
-             VALUES (:inv, :p, :q, :u, 0)'
+            $hasDosage
+                ? 'INSERT INTO invoice_items (invoice_id, product_id, quantity, unit_price, discount, dosage_instructions)
+                   VALUES (:inv, :p, :q, :u, 0, :sig)'
+                : 'INSERT INTO invoice_items (invoice_id, product_id, quantity, unit_price, discount)
+                   VALUES (:inv, :p, :q, :u, 0)'
         );
         foreach ($clean as $l) {
-            $lineStmt->execute([
+            $bind = [
                 ':inv' => $invoiceId, ':p' => $l['product_id'],
                 ':q'   => $l['quantity'], ':u' => $l['unit_price'],
-            ]);
+            ];
+            if ($hasDosage) {
+                $bind[':sig'] = $l['dosage_instructions'];
+            }
+            $lineStmt->execute($bind);
+        }
+
+        // Fulfil prescription quantities atomically inside the same sale transaction.
+        if ($prescriptionId !== null && function_exists('rx_record_dispense')) {
+            rx_record_dispense($prescriptionId, $wants);
         }
 
         // ── The headline stock figure and the ledger ──

@@ -2,15 +2,13 @@
 
 /**
  * ============================================================
- *  The counter
+ *  Dispensing Counter (Pharmacy POS)
  * ------------------------------------------------------------
- *  Search, add, take the money, print. One screen.
- *
- *  Everything that decides whether the sale is legal or possible
- *  is in includes/counter.php. This page collects and displays;
- *  it does not judge. The search is a small JSON endpoint on the
- *  same file so that typing a drug name does not reload the page
- *  and lose the basket.
+ *  Search by brand, generic or SKU, load directly from a pending
+ *  prescription (?rx_id=N), attach a patient with prominent
+ *  allergy visibility, record dosage instructions & controlled-
+ *  drug witness sign-off, calculate cash change, take payment
+ *  and print the pharmacy dispensing receipt — all in one screen.
  * ============================================================
  */
 
@@ -18,14 +16,7 @@ require_once __DIR__ . '/../../includes/bootstrap.php';
 require_once __DIR__ . '/../../includes/counter.php';
 require_once __DIR__ . '/../../includes/icons.php';
 
-/*  Salesperson AND manager. require_role(ROLE_SALES) alone
- *  admits a salesperson and an administrator, because
- *  administrators pass everything — and refuses a MANAGER, who
- *  is neither. The effect was that the person running the shop
- *  could not serve at the till or open a patient record, which
- *  nobody intended and which only showed up when a fourth role
- *  was added and the whole matrix was looked at.                */
-require_role(ROLE_SALES, ROLE_MANAGER);
+require_role(ROLE_SALES, ROLE_MANAGER, ROLE_PHARMACIST, ROLE_RECEPTIONIST);
 
 /* ── Search, as JSON, for the type-ahead ──────────────────── */
 if (($_GET['find'] ?? '') !== '') {
@@ -33,18 +24,18 @@ if (($_GET['find'] ?? '') !== '') {
         'success' => true,
         'results' => array_map(static function (array $r): array {
             return [
-                'id'        => (int) $r['product_id'],
-                'label'     => drug_label($r),
-                'generic'   => drug_generic_note($r),
-                'sku'       => $r['sku'],
-                'price'     => (float) $r['selling_price'],
-                'available' => (float) $r['available'],
-                'expired'   => (float) $r['expired'],
-                'tracked'   => (bool) $r['tracked'],
-                'rx'        => (bool) $r['requires_rx'],
+                'id'         => (int) $r['product_id'],
+                'label'      => drug_label($r),
+                'generic'    => drug_generic_note($r),
+                'sku'        => $r['sku'],
+                'price'      => (float) $r['selling_price'],
+                'available'  => (float) $r['available'],
+                'expired'    => (float) $r['expired'],
+                'tracked'    => (bool) $r['tracked'],
+                'rx'         => (bool) $r['requires_rx'],
                 'controlled' => $r['controlled_schedule'],
-                'uom'       => $r['uom_abbr'] ?: '',
-                'storage'   => $r['storage'],
+                'uom'        => $r['uom_abbr'] ?: '',
+                'storage'    => $r['storage'],
             ];
         }, counter_search((string) $_GET['find'])),
     ]);
@@ -62,9 +53,10 @@ if (is_post()) {
             continue;
         }
         $lines[] = [
-            'product_id' => (int) ($row['product_id'] ?? 0),
-            'quantity'   => (float) ($row['quantity'] ?? 0),
-            'unit_price' => $row['unit_price'] ?? '',
+            'product_id'          => (int) ($row['product_id'] ?? 0),
+            'quantity'            => (float) ($row['quantity'] ?? 0),
+            'unit_price'          => $row['unit_price'] ?? '',
+            'dosage_instructions' => (string) ($row['dosage_instructions'] ?? ''),
         ];
     }
 
@@ -73,8 +65,11 @@ if (is_post()) {
         'cash_account_id'  => (int) ($_POST['cash_account_id'] ?? 0),
         'customer_id'      => (int) ($_POST['customer_id'] ?? 0),
         'patient_id'       => (int) ($_POST['patient_id'] ?? 0),
+        'visit_id'         => (int) ($_POST['visit_id'] ?? 0),
+        'prescription_id'  => (int) ($_POST['prescription_id'] ?? 0),
         'prescriber'       => (string) ($_POST['prescriber'] ?? ''),
         'prescription_ref' => (string) ($_POST['prescription_ref'] ?? ''),
+        'witnessed_by'     => (string) ($_POST['witnessed_by'] ?? ''),
     ]);
 
     json_response([
@@ -94,27 +89,109 @@ $tills = db_all(
 );
 $walkIn = counter_walk_in_customer();
 
-$pageTitle    = 'Counter';
-/*  forms.css styles every control on this page — .form-control,
-    .form-label, .hint, .form-grid-2 — and finance.css carries the
-    .u-pad the panels use. Without them the browser's own widgets
-    show through, which is what this screen shipped doing.        */
+/* ── Preload from ?rx_id=N or ?patient_id=N&visit_id=M ────── */
+$preload = [
+    'patient'         => null,
+    'visit_id'        => input_int($_GET, 'visit_id'),
+    'prescription_id' => null,
+    'rx_number'       => '',
+    'prescriber'      => '',
+    'items'           => [],
+];
+
+$rxId = input_int($_GET, 'rx_id');
+if ($rxId && function_exists('rx_get')) {
+    $rx = rx_get($rxId);
+    if ($rx && in_array($rx['status'], ['pending', 'partially_dispensed'], true)) {
+        $preload['prescription_id'] = (int) $rx['prescription_id'];
+        $preload['rx_number']       = (string) $rx['rx_number'];
+        $preload['prescriber']      = (string) $rx['prescriber_name'];
+        $preload['visit_id']        = $rx['visit_id'] ? (int) $rx['visit_id'] : null;
+        $preload['patient']         = [
+            'id'        => (int) $rx['patient_id'],
+            'number'    => (string) $rx['patient_number'],
+            'name'      => patient_name($rx),
+            'age'       => patient_age($rx['date_of_birth']),
+            'phone'     => (string) ($rx['patient_phone'] ?? ''),
+            'allergies' => (string) ($rx['allergies'] ?? ''),
+        ];
+        foreach ($rx['items'] as $it) {
+            if (empty($it['product_id']) || $it['quantity_remaining'] <= 0.0005) {
+                continue;
+            }
+            $preload['items'][] = [
+                'id'         => (int) $it['product_id'],
+                'label'      => $it['drug_name'],
+                'price'      => (float) ($it['selling_price'] ?? 0),
+                'qty'        => (float) $it['quantity_remaining'],
+                'available'  => (float) $it['available'],
+                'rx'         => !empty($it['requires_rx']),
+                'controlled' => $it['controlled_schedule'] ?? null,
+                'storage'    => $it['storage'] ?? null,
+                'uom'        => (string) ($it['uom_abbr'] ?? ''),
+                'sig'        => (string) ($it['sig'] ?? ''),
+            ];
+        }
+    }
+} elseif ($pid = input_int($_GET, 'patient_id')) {
+    $p = patient_get($pid);
+    if ($p) {
+        $preload['patient'] = [
+            'id'        => (int) $p['patient_id'],
+            'number'    => (string) $p['patient_number'],
+            'name'      => patient_name($p),
+            'age'       => patient_age($p['date_of_birth']),
+            'phone'     => (string) ($p['phone'] ?? ''),
+            'allergies' => (string) ($p['allergies'] ?? ''),
+        ];
+    }
+}
+
+$pendingRxCount = function_exists('rx_status_counts') ? rx_status_counts()['active'] : 0;
+
+$pageTitle    = 'Dispensing Counter';
+$pageSubtitle = 'FEFO batch dispensing, clinical checks & receipts';
 $pageStyles   = ['forms.css', 'finance.css'];
-$breadcrumbs  = [['label' => 'Counter']];
+$breadcrumbs  = [['label' => 'Dispensing Counter']];
 require __DIR__ . '/../../includes/header.php';
 ?>
 
 <div class="page-head">
     <div>
-        <h1 class="page-title"><?= icon('cart') ?> Counter</h1>
-        <p class="page-sub">Find it, add it, take the money.</p>
+        <h1 class="page-title"><?= icon('pill') ?> Dispensing Counter</h1>
+        <p class="page-sub">Search by brand, generic name or SKU &middot; FEFO batch allocation &amp; safety alerts</p>
+    </div>
+    <div class="u-flex u-gap" style="flex-wrap:wrap;">
+        <?php if (is_admin() || user_has_role(ROLE_MANAGER, ROLE_PHARMACIST, ROLE_CLINICIAN)): ?>
+            <a class="btn btn-ghost btn-sm" href="<?= e(url('prescriptions/index.php?status=active')) ?>">
+                <?= icon('rx') ?> Pending Rx
+                <?php if ($pendingRxCount > 0): ?>
+                    <span class="badge badge--pending"><?= (int) $pendingRxCount ?></span>
+                <?php endif; ?>
+            </a>
+        <?php endif; ?>
+        <button type="button" class="btn btn-ghost btn-sm"
+                data-modal-open="tplQuickPatient" data-modal-title="Quick Register Patient">
+            <?= icon('user-plus') ?> Quick Patient
+        </button>
     </div>
 </div>
 
 <?php if (!$walkIn): ?>
     <div class="alert alert--error" role="status">
-        <span>This shop has no walk-in customer record, so a sale cannot be
+        <span>This facility has no walk-in customer record, so a sale cannot be
         invoiced. Ask an administrator to restore it.</span>
+    </div>
+<?php endif; ?>
+
+<?php if ($preload['prescription_id']): ?>
+    <div class="alert alert--info" role="status">
+        <span>
+            Loaded prescription <strong><?= e($preload['rx_number']) ?></strong>
+            (prescribed by <?= e($preload['prescriber']) ?>).
+            Completing payment will automatically update dispensed quantities on the prescription.
+        </span>
+        <a class="btn btn-ghost btn-sm" href="<?= e(url('counter/index.php')) ?>">Clear Rx</a>
     </div>
 <?php endif; ?>
 
@@ -123,36 +200,37 @@ require __DIR__ . '/../../includes/header.php';
     <?php /* ── Left: find and add ─────────────────────────── */ ?>
     <div class="panel">
         <div class="panel-head">
-            <h2 class="panel-title">What are they buying?</h2>
+            <h2 class="panel-title"><?= icon('search') ?> Find Medicine</h2>
         </div>
         <div class="u-pad">
             <div class="form-group">
-                <label class="form-label" for="find">Search by brand, generic or code</label>
+                <label class="form-label" for="find">Search by brand, generic name or SKU</label>
                 <input type="search" id="find" class="form-control" autocomplete="off"
-                       placeholder="panadol, paracetamol, PAN500&hellip;" autofocus>
-                <span class="hint">Somebody asking for Panadol and somebody asking for
-                    Hedex want the same thing &mdash; either finds it.</span>
+                       placeholder="e.g. Amoxicillin, Panadol, Paracetamol&hellip;" autofocus>
+                <span class="hint">Matches brand name, INN generic name, and SKU. Always shows sellable (non-expired) stock.</span>
             </div>
             <div id="results" class="counter-results" role="listbox"></div>
         </div>
     </div>
 
-    <?php /* ── Right: the basket ──────────────────────────── */ ?>
+    <?php /* ── Right: the dispensing basket ───────────────── */ ?>
     <div class="panel">
         <div class="panel-head">
-            <h2 class="panel-title">This sale</h2>
+            <h2 class="panel-title"><?= icon('cart') ?> Current Dispense</h2>
+            <span class="panel-sub" id="basketCount">0 items</span>
         </div>
 
         <form id="sale" method="POST" autocomplete="off">
             <?= csrf_field() ?>
+            <input type="hidden" name="visit_id" id="visit_id" value="<?= $preload['visit_id'] ? (int) $preload['visit_id'] : '' ?>">
+            <input type="hidden" name="prescription_id" id="prescription_id" value="<?= $preload['prescription_id'] ? (int) $preload['prescription_id'] : '' ?>">
 
             <div class="u-pad" style="padding-bottom:0;">
                 <div class="form-group">
-                    <label class="form-label" for="patient">Patient <span class="opt">(optional)</span></label>
+                    <label class="form-label" for="patient">Patient <span class="opt">(recommended for Rx &amp; clinical history)</span></label>
                     <input type="search" id="patient" class="form-control" autocomplete="off"
-                           placeholder="Name, number or phone&hellip;">
+                           placeholder="Search patient by name, MRN, phone or SHA&hellip;">
                     <input type="hidden" name="patient_id" id="patient_id" value="">
-                    <span class="hint">Leave empty for somebody buying off the shelf.</span>
                     <div id="patient-hits" class="counter-results"></div>
                     <div id="patient-chosen" hidden></div>
                 </div>
@@ -162,7 +240,7 @@ require __DIR__ . '/../../includes/header.php';
                 <table class="data-table counter-basket" id="basket">
                     <thead>
                         <tr>
-                            <th>Medicine</th>
+                            <th>Medicine &amp; Directions</th>
                             <th class="ta-right">Qty</th>
                             <th class="ta-right">Price</th>
                             <th class="ta-right">Amount</th>
@@ -171,13 +249,13 @@ require __DIR__ . '/../../includes/header.php';
                     </thead>
                     <tbody>
                         <tr data-empty>
-                            <td colspan="5" class="table-empty">Nothing on this sale yet.</td>
+                            <td colspan="5" class="table-empty">Search a medicine on the left to add it to this dispense.</td>
                         </tr>
                     </tbody>
                     <tfoot>
                         <tr>
                             <th colspan="3" class="ta-right">Total</th>
-                            <th class="ta-right" id="total">0.00</th>
+                            <th class="ta-right" id="total" style="font-size:17px; color:var(--primary);">0.00</th>
                             <th></th>
                         </tr>
                     </tfoot>
@@ -185,27 +263,30 @@ require __DIR__ . '/../../includes/header.php';
             </div>
 
             <div class="u-pad">
-                <?php /*  Shown only when something on the sale needs it.
-                          A prescriber box on every sale is a box that
-                          gets filled with a full stop. */ ?>
-                <div class="form-grid-2" id="rx-block" hidden>
+                <div class="form-grid-2" id="rx-block" hidden style="margin-bottom:10px;">
                     <div class="form-group">
                         <label class="form-label" for="prescriber">Prescribed by <span class="req">*</span></label>
                         <input type="text" id="prescriber" name="prescriber" class="form-control"
-                               maxlength="160" placeholder="Dr. …">
-                        <span class="hint">Required: this sale includes a
-                            prescription-only medicine.</span>
+                               maxlength="160" placeholder="Dr. …" value="<?= e($preload['prescriber']) ?>">
+                        <span class="hint">Required for prescription-only medicines.</span>
                     </div>
                     <div class="form-group">
-                        <label class="form-label" for="prescription_ref">Prescription no.</label>
+                        <label class="form-label" for="prescription_ref">Prescription / Rx No.</label>
                         <input type="text" id="prescription_ref" name="prescription_ref"
-                               class="form-control" maxlength="60">
+                               class="form-control" maxlength="60" value="<?= e($preload['rx_number']) ?>">
                     </div>
+                </div>
+
+                <div class="form-group" id="controlled-block" hidden style="margin-bottom:10px;">
+                    <label class="form-label" for="witnessed_by">Controlled Drug Witness <span class="opt">(recommended for register)</span></label>
+                    <input type="text" id="witnessed_by" name="witnessed_by" class="form-control"
+                           maxlength="160" placeholder="Name of second pharmacist / clinician witnessing dispense">
+                    <span class="hint">Recorded directly alongside this dispense in the Controlled Drugs Register.</span>
                 </div>
 
                 <div class="form-grid-2">
                     <div class="form-group">
-                        <label class="form-label" for="method">Paying by</label>
+                        <label class="form-label" for="method">Payment Method</label>
                         <select id="method" name="method" class="form-control">
                             <?php foreach (COUNTER_METHODS as $k => $label): ?>
                                 <option value="<?= e($k) ?>"><?= e($label) ?></option>
@@ -213,7 +294,7 @@ require __DIR__ . '/../../includes/header.php';
                         </select>
                     </div>
                     <div class="form-group">
-                        <label class="form-label" for="cash_account_id">Into</label>
+                        <label class="form-label" for="cash_account_id">Till / Account</label>
                         <select id="cash_account_id" name="cash_account_id" class="form-control">
                             <?php foreach ($tills as $t): ?>
                                 <option value="<?= (int) $t['cash_account_id'] ?>"><?= e($t['name']) ?></option>
@@ -222,36 +303,104 @@ require __DIR__ . '/../../includes/header.php';
                     </div>
                 </div>
 
-                <div id="sale-message"></div>
+                <!-- Cash tendered & change helper -->
+                <div class="form-grid-2" id="cash-helper" style="margin-top:10px;">
+                    <div class="form-group">
+                        <label class="form-label" for="cash_tendered">Cash Received <span class="opt">(optional)</span></label>
+                        <input type="number" id="cash_tendered" min="0" step="0.01" class="form-control" placeholder="0.00">
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label">Change Due</label>
+                        <div id="cash_change" class="form-control" style="background:var(--panel2); font-weight:700; font-variant-numeric:tabular-nums;">0.00</div>
+                    </div>
+                </div>
 
-                <button type="submit" class="btn btn-primary btn-block" id="take-money" disabled>
-                    <?= icon('money') ?> Take payment
+                <div id="sale-message" style="margin-top:10px;"></div>
+
+                <button type="submit" class="btn btn-primary btn-block" id="take-money" style="margin-top:12px;" disabled>
+                    <?= icon('money') ?> Complete Dispense &amp; Print Receipt
                 </button>
             </div>
         </form>
     </div>
 </div>
 
+<!-- Quick Patient Registration Modal -->
+<template id="tplQuickPatient">
+    <form method="POST" action="<?= e(url('patients/index.php')) ?>" id="quickPatientForm">
+        <?= csrf_field() ?>
+        <input type="hidden" name="_action" value="create">
+        <div class="form-grid-2">
+            <div class="form-group">
+                <label class="form-label">First Name <span class="req">*</span></label>
+                <input type="text" name="first_name" class="form-control" required maxlength="80">
+            </div>
+            <div class="form-group">
+                <label class="form-label">Last Name</label>
+                <input type="text" name="last_name" class="form-control" maxlength="80">
+            </div>
+        </div>
+        <div class="form-grid-2">
+            <div class="form-group">
+                <label class="form-label">Phone</label>
+                <input type="tel" name="phone" class="form-control" maxlength="30">
+            </div>
+            <div class="form-group">
+                <label class="form-label">Date of Birth</label>
+                <input type="date" name="date_of_birth" class="form-control">
+            </div>
+        </div>
+        <div class="form-group">
+            <label class="form-label">Allergies</label>
+            <input type="text" name="allergies" class="form-control" placeholder="Penicillin, Sulfa, NSAIDs&hellip;">
+        </div>
+        <div class="modal-actions">
+            <button type="button" class="btn btn-ghost" data-modal-close>Cancel</button>
+            <button type="submit" class="btn btn-primary">Register &amp; Select</button>
+        </div>
+    </form>
+</template>
+
 <script nonce="<?= csp_nonce() ?>">
 (function () {
     'use strict';
 
-    var find    = document.getElementById('find');
-    var results = document.getElementById('results');
-    var body    = document.querySelector('#basket tbody');
-    var totalEl = document.getElementById('total');
-    var rxBlock = document.getElementById('rx-block');
-    var button  = document.getElementById('take-money');
-    var form    = document.getElementById('sale');
-    var msg     = document.getElementById('sale-message');
+    var find       = document.getElementById('find');
+    var results    = document.getElementById('results');
+    var body       = document.querySelector('#basket tbody');
+    var totalEl    = document.getElementById('total');
+    var countEl    = document.getElementById('basketCount');
+    var rxBlock    = document.getElementById('rx-block');
+    var ctrlBlock  = document.getElementById('controlled-block');
+    var methodEl   = document.getElementById('method');
+    var cashHelper = document.getElementById('cash-helper');
+    var cashIn     = document.getElementById('cash_tendered');
+    var cashChange = document.getElementById('cash_change');
+    var button     = document.getElementById('take-money');
+    var form       = document.getElementById('sale');
+    var msg        = document.getElementById('sale-message');
 
-    var basket = [];   // {id, label, price, qty, available, rx, uom}
+    var preload = <?= json_encode($preload, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) ?>;
+    var basket = [];
+    var currentTotal = 0;
 
     function money(n) {
         return Number(n).toLocaleString(undefined, {
             minimumFractionDigits: 2, maximumFractionDigits: 2
         });
     }
+
+    function updateChange() {
+        var isCash = methodEl.value === 'cash';
+        cashHelper.hidden = !isCash;
+        if (!isCash) return;
+        var paid = parseFloat(cashIn.value) || 0;
+        var diff = paid - currentTotal;
+        cashChange.textContent = paid > 0 ? money(Math.max(0, diff)) : '0.00';
+        cashChange.style.color = (paid > 0 && diff < -0.005) ? 'var(--red)' : 'var(--green)';
+    }
+    methodEl.addEventListener('change', updateChange);
+    cashIn.addEventListener('input', updateChange);
 
     function alertBox(kind, text) {
         msg.innerHTML = '';
@@ -260,7 +409,7 @@ require __DIR__ . '/../../includes/header.php';
         d.className = 'alert alert--' + kind;
         d.setAttribute('role', 'status');
         var s = document.createElement('span');
-        s.textContent = text;          // never innerHTML: this carries drug names
+        s.textContent = text;
         d.appendChild(s);
         msg.appendChild(d);
     }
@@ -268,7 +417,8 @@ require __DIR__ . '/../../includes/header.php';
     function render() {
         body.innerHTML = '';
         var total = 0;
-        var needsRx = false;
+        var needsRx = Boolean(document.getElementById('prescription_id').value);
+        var hasCtrl = false;
 
         if (!basket.length) {
             var tr = document.createElement('tr');
@@ -276,7 +426,7 @@ require __DIR__ . '/../../includes/header.php';
             var td = document.createElement('td');
             td.colSpan = 5;
             td.className = 'table-empty';
-            td.textContent = 'Nothing on this sale yet.';
+            td.textContent = 'Search a medicine on the left to add it to this dispense.';
             tr.appendChild(td);
             body.appendChild(tr);
         }
@@ -284,6 +434,7 @@ require __DIR__ . '/../../includes/header.php';
         basket.forEach(function (item, i) {
             total += item.qty * item.price;
             if (item.rx) { needsRx = true; }
+            if (item.controlled) { hasCtrl = true; needsRx = true; }
 
             var tr = document.createElement('tr');
 
@@ -292,24 +443,49 @@ require __DIR__ . '/../../includes/header.php';
             strong.className = 'cell-title';
             strong.textContent = item.label;
             name.appendChild(strong);
+
+            var tags = document.createElement('div');
+            tags.style.cssText = 'display:flex;gap:5px;flex-wrap:wrap;margin-top:3px;';
             if (item.rx) {
                 var tag = document.createElement('span');
-                tag.className = 'badge badge--pending';
+                tag.className = 'badge badge--rx';
                 tag.textContent = 'Rx';
-                tag.style.marginLeft = '6px';
-                name.appendChild(tag);
+                tags.appendChild(tag);
             }
-            //  The warning that matters: they have asked for more
-            //  than can be handed over. Said here rather than only
-            //  on submit, while there is still time to offer
-            //  something else.
+            if (item.controlled) {
+                var ct = document.createElement('span');
+                ct.className = 'badge badge--controlled';
+                ct.textContent = 'Controlled';
+                tags.appendChild(ct);
+            }
+            if (item.storage === 'cold' || item.storage === 'frozen') {
+                var st = document.createElement('span');
+                st.className = 'badge badge--cold';
+                st.textContent = item.storage === 'frozen' ? 'Frozen' : 'Cold Chain 2-8°C';
+                tags.appendChild(st);
+            }
+            if (tags.children.length) name.appendChild(tags);
+
             if (item.qty > item.available) {
                 var warn = document.createElement('span');
                 warn.className = 'cell-sub';
-                warn.style.color = 'var(--danger, #e5484d)';
-                warn.textContent = 'only ' + item.available + ' ' + (item.uom || '') + ' can be dispensed';
+                warn.style.color = 'var(--danger)';
+                warn.textContent = 'Only ' + item.available + ' ' + (item.uom || '') + ' sellable';
                 name.appendChild(warn);
             }
+
+            var sig = document.createElement('input');
+            sig.type = 'text';
+            sig.className = 'form-control';
+            sig.style.cssText = 'margin-top:6px;padding:5px 8px;font-size:12px;';
+            sig.maxLength = 255;
+            sig.placeholder = 'Dosage directions (e.g. 1 tab TDS x 5 days after meals)';
+            sig.value = item.sig || '';
+            sig.addEventListener('input', function () {
+                basket[i].sig = sig.value;
+                syncHidden();
+            });
+            name.appendChild(sig);
             tr.appendChild(name);
 
             var qtd = document.createElement('td');
@@ -319,7 +495,7 @@ require __DIR__ . '/../../includes/header.php';
             q.className = 'form-control counter-num counter-qty';
             q.value = item.qty;
             q.setAttribute('aria-label', 'Quantity of ' + item.label);
-            q.addEventListener('input', function () {
+            q.addEventListener('change', function () {
                 basket[i].qty = parseFloat(q.value) || 0;
                 render();
             });
@@ -333,7 +509,7 @@ require __DIR__ . '/../../includes/header.php';
             p.className = 'form-control counter-num counter-price';
             p.value = Number(item.price).toFixed(2);
             p.setAttribute('aria-label', 'Unit price of ' + item.label);
-            p.addEventListener('input', function () {
+            p.addEventListener('change', function () {
                 basket[i].price = parseFloat(p.value) || 0;
                 render();
             });
@@ -349,15 +525,10 @@ require __DIR__ . '/../../includes/header.php';
             xtd.className = 'ta-right';
             var x = document.createElement('button');
             x.type = 'button';
-            /*  An icon, not the word: "Remove" spelled out cost about
-                sixty pixels per row, which was enough to push this
-                column past the edge of the panel and leave the
-                button reachable only by scrolling sideways. The
-                label stays for a screen reader. */
             x.className = 'btn btn-ghost btn-sm counter-remove';
             x.textContent = '\u00d7';
             x.title = 'Remove';
-            x.setAttribute('aria-label', 'Remove ' + item.label + ' from this sale');
+            x.setAttribute('aria-label', 'Remove ' + item.label);
             x.addEventListener('click', function () {
                 basket.splice(i, 1);
                 render();
@@ -368,25 +539,35 @@ require __DIR__ . '/../../includes/header.php';
             body.appendChild(tr);
         });
 
+        currentTotal = total;
         totalEl.textContent = money(total);
+        countEl.textContent = basket.length + ' item' + (basket.length === 1 ? '' : 's');
         rxBlock.hidden = !needsRx;
+        ctrlBlock.hidden = !hasCtrl;
         button.disabled = basket.length === 0;
 
-        //  Hidden inputs, rebuilt each render, so the form posts
-        //  exactly what is on screen.
+        syncHidden();
+        updateChange();
+    }
+
+    function syncHidden() {
         Array.prototype.slice.call(form.querySelectorAll('[data-line]')).forEach(function (el) {
             el.parentNode.removeChild(el);
         });
         basket.forEach(function (item, i) {
-            [['product_id', item.id], ['quantity', item.qty], ['unit_price', item.price]]
-                .forEach(function (pair) {
-                    var h = document.createElement('input');
-                    h.type = 'hidden';
-                    h.setAttribute('data-line', '');
-                    h.name = 'line[' + i + '][' + pair[0] + ']';
-                    h.value = pair[1];
-                    form.appendChild(h);
-                });
+            [
+                ['product_id', item.id],
+                ['quantity', item.qty],
+                ['unit_price', item.price],
+                ['dosage_instructions', item.sig || '']
+            ].forEach(function (pair) {
+                var h = document.createElement('input');
+                h.type = 'hidden';
+                h.setAttribute('data-line', '');
+                h.name = 'line[' + i + '][' + pair[0] + ']';
+                h.value = pair[1];
+                form.appendChild(h);
+            });
         });
     }
 
@@ -398,7 +579,8 @@ require __DIR__ . '/../../includes/header.php';
         } else {
             basket.push({
                 id: r.id, label: r.label, price: r.price, qty: 1,
-                available: r.available, rx: r.rx, uom: r.uom
+                available: r.available, rx: r.rx, controlled: r.controlled,
+                storage: r.storage, uom: r.uom, sig: ''
             });
         }
         find.value = '';
@@ -438,11 +620,12 @@ require __DIR__ . '/../../includes/header.php';
                     if (r.available > 0) {
                         bits.push(r.available + ' ' + (r.uom || '') + ' available');
                     } else {
-                        bits.push('out of stock');
+                        bits.push('OUT OF STOCK');
                     }
                     if (r.expired > 0) { bits.push(r.expired + ' expired'); }
-                    if (r.rx) { bits.push('prescription only'); }
-                    if (r.controlled) { bits.push('controlled'); }
+                    if (r.rx) { bits.push('Rx only'); }
+                    if (r.controlled) { bits.push('CONTROLLED'); }
+                    if (r.storage === 'cold' || r.storage === 'frozen') { bits.push('COLD CHAIN'); }
                     sub.textContent = bits.join(' · ');
                     b.appendChild(sub);
 
@@ -452,7 +635,7 @@ require __DIR__ . '/../../includes/header.php';
                 if (!(data.results || []).length) {
                     var none = document.createElement('p');
                     none.className = 'table-empty';
-                    none.textContent = 'Nothing matches that.';
+                    none.textContent = 'No medicines match that search.';
                     results.appendChild(none);
                 }
             })
@@ -460,11 +643,7 @@ require __DIR__ . '/../../includes/header.php';
         }, 180);
     });
 
-    /* ── Who it is for ──────────────────────────────────────
-       Optional, and the reason it is here at all is the allergy
-       line: the person dispensing has to see it before they hand
-       anything over. Nothing is matched automatically — see
-       includes/patients.php. */
+    /* ── Patient picker + allergy banner ──────────────────── */
     var patientBox    = document.getElementById('patient');
     var patientHits   = document.getElementById('patient-hits');
     var patientId     = document.getElementById('patient_id');
@@ -501,10 +680,12 @@ require __DIR__ . '/../../includes/header.php';
 
         if (p.allergies) {
             var warn = document.createElement('div');
-            warn.className = 'alert alert--error';
+            warn.className = 'allergy-banner';
+            warn.style.marginTop = '8px';
             warn.setAttribute('role', 'alert');
             var t = document.createElement('span');
-            t.textContent = 'Allergies: ' + p.allergies;
+            t.textContent = 'ALLERGIES: ' + p.allergies;
+            t.style.fontWeight = '700';
             warn.appendChild(t);
             patientChosen.appendChild(warn);
         }
@@ -532,18 +713,53 @@ require __DIR__ . '/../../includes/header.php';
                     var sub = document.createElement('span');
                     sub.className = 'counter-hit-sub';
                     var bits = [p.number];
-                    if (p.age)   { bits.push(p.age); }
+                    if (p.age) { bits.push(p.age); }
                     if (p.phone) { bits.push(p.phone); }
-                    if (p.allergies) { bits.push('allergies recorded'); }
+                    if (p.allergies) { bits.push('ALLERGIES RECORDED'); }
                     sub.textContent = bits.join(' · ');
                     b.appendChild(sub);
                     b.addEventListener('click', function () { choosePatient(p); });
                     patientHits.appendChild(b);
                 });
             })
-            .catch(function () { /* the sale does not depend on this */ });
+            .catch(function () {});
         }, 180);
     });
+
+    /* ── Quick register patient modal submit ──────────────── */
+    document.addEventListener('submit', function (e) {
+        var qf = e.target;
+        if (!qf || qf.id !== 'quickPatientForm') return;
+        e.preventDefault();
+        var fd = new FormData(qf);
+        fetch(qf.action, { method: 'POST', body: fd, headers: { 'Accept': 'application/json' } })
+            .then(function (r) { return r.json(); })
+            .then(function (data) {
+                if (!data.success) {
+                    alertBox('error', data.message || 'Could not register patient.');
+                    return;
+                }
+                choosePatient({
+                    id: data.patient_id,
+                    name: ((fd.get('first_name') || '') + ' ' + (fd.get('last_name') || '')).trim(),
+                    number: 'Registered',
+                    age: '',
+                    allergies: (fd.get('allergies') || '').trim()
+                });
+                var closeBtn = qf.closest('.modal-overlay')?.querySelector('[data-modal-close]');
+                if (closeBtn) closeBtn.click();
+                alertBox('success', data.message);
+            })
+            .catch(function () { alertBox('error', 'Could not register patient.'); });
+    });
+
+    /* ── Preload Rx / Patient if arrived via query string ─── */
+    if (preload.patient) {
+        choosePatient(preload.patient);
+    }
+    if (preload.items && preload.items.length) {
+        basket = preload.items;
+    }
 
     form.addEventListener('submit', function (e) {
         e.preventDefault();
@@ -554,18 +770,21 @@ require __DIR__ . '/../../includes/header.php';
             .then(function (r) { return r.json(); })
             .then(function (data) {
                 if (!data.success) {
-                    alertBox('error', data.message || 'The sale was refused.');
+                    alertBox('error', data.message || 'The dispense was refused.');
                     button.disabled = false;
                     return;
                 }
                 alertBox('success', data.message + ' ' + (data.number || ''));
                 basket = [];
+                cashIn.value = '';
+                document.getElementById('prescription_id').value = '';
+                document.getElementById('visit_id').value = '';
                 clearPatient();
                 render();
                 if (data.receipt) { window.open(data.receipt, '_blank', 'noopener'); }
             })
             .catch(function () {
-                alertBox('error', 'The sale could not be sent. Check the connection and try again.');
+                alertBox('error', 'The dispense could not be sent. Check the connection and try again.');
                 button.disabled = false;
             });
     });

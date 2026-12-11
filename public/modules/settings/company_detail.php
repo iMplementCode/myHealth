@@ -9,7 +9,7 @@ require_once __DIR__ . '/../../../includes/uploads.php';
 require_role(ROLE_MANAGER);
 // ============================================================
 //  Company Settings — Insert / Update (Upsert)
-//  Run AI Technologies | Secure PDO + PostgreSQL
+//  myHealth Pharmacy & Hospital | Secure PDO + PostgreSQL
 // ============================================================
 
 

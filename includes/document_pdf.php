@@ -1113,6 +1113,7 @@ function stream_receipt_pdf(array $doc): void
      *  One line would mean truncating the name, and the name is the
      *  thing a customer checks. */
     $itemRows = '';
+    $extraSubLines = 0;
     foreach ($doc['items'] ?? [] as $it) {
         $itemRows .= '
             <tr><td class="iname" colspan="2">' . $esc($it['name']) . '</td></tr>
@@ -1121,6 +1122,12 @@ function stream_receipt_pdf(array $doc): void
                     . ($it['discount'] !== null ? '  less ' . $esc($it['discount']) : '') . '</td>
                 <td class="iamt">' . $esc($it['amount']) . '</td>
             </tr>';
+        foreach ((array) ($it['sub'] ?? []) as $subLine) {
+            $subLine = trim((string) $subLine);
+            if ($subLine === '') continue;
+            $itemRows .= '<tr><td class="isub" colspan="2">' . $esc($subLine) . '</td></tr>';
+            $extraSubLines++;
+        }
     }
 
     $totalRows = '';
@@ -1183,6 +1190,7 @@ function stream_receipt_pdf(array $doc): void
 
         .iname { font-size: ' . $base . 'pt; padding-top: 2pt; }
         .icalc { font-size: ' . ($base - 0.5) . 'pt; padding-left: 6pt; }
+        .isub  { font-size: ' . ($base - 1) . 'pt; padding-left: 6pt; color: #222; }
         .iamt  { font-size: ' . $base . 'pt; text-align: right; white-space: nowrap; }
 
         .tl { font-size: ' . $base . 'pt; }
@@ -1255,7 +1263,7 @@ function stream_receipt_pdf(array $doc): void
     $lines += 4 + count($companyLines);                 // logo + name + address block
     $lines += 4;                                        // title and its rules
     $lines += count($doc['meta'] ?? []);
-    $lines += 2 * count($doc['items'] ?? []) + 2;
+    $lines += 2 * count($doc['items'] ?? []) + $extraSubLines + 2;
     $lines += count($doc['totals'] ?? []) + 4;
     $lines += count($doc['payments'] ?? []) + (empty($doc['balance']) ? 0 : 2);
     $lines += 6;                                        // footer block

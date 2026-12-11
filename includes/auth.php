@@ -543,7 +543,7 @@ function password_policy_check(string $password, array $personal = []): ?string
  *  Remember me (DB-backed selector/validator tokens)
  * ──────────────────────────────────────────────────────────── */
 
-define('REMEMBER_COOKIE', 'implement_erp_remember');
+define('REMEMBER_COOKIE', 'myhealth_remember');
 define('REMEMBER_LIFETIME', 60 * 60 * 24 * 30); // 30 days
 
 /*  How long the just-replaced validator stays acceptable after a

@@ -27,6 +27,7 @@
 
 require_once __DIR__ . '/../bootstrap.php';
 require_once __DIR__ . '/../../../includes/batches.php';
+require_once __DIR__ . '/../../../includes/dispensing.php';
 require_once __DIR__ . '/../../../includes/disposals.php';
 require_once __DIR__ . '/../../../includes/pharmacy.php';
 require_once __DIR__ . '/../../../includes/icons.php';
@@ -43,7 +44,7 @@ $batchId = input_int($_GET, 'batch_id');
  *  still needs to read what is on the shelf.
  */
 if (is_post() && ($_POST['_action'] ?? '') === 'write_off') {
-    require_role(ROLE_MANAGER);
+    require_role(ROLE_MANAGER, ROLE_PHARMACIST);
     if (!csrf_verify($_POST['csrf_token'] ?? null)) {
         flash('error', 'That form had gone stale. Try again.');
         redirect('modules/inventory/batches.php?batch_id=' . (int) ($_POST['batch_id'] ?? 0));
@@ -74,7 +75,7 @@ if ($batchId) {
         anything. It was readable by any signed-in account because
         the role check sat inside the write-off handler further up,
         where it guarded the destroying of stock and nothing else. */
-    require_role(ROLE_MANAGER);
+    require_role(ROLE_MANAGER, ROLE_PHARMACIST);
 
     $batch = batch_get($batchId);
     if (!$batch) {
@@ -90,7 +91,7 @@ if ($batchId) {
 
     $trace     = batch_trace($batchId);
     $disposals = disposals_for_batch($batchId);
-    $canWrite  = is_admin() || user_has_role(ROLE_MANAGER);
+    $canWrite  = is_admin() || user_has_role(ROLE_MANAGER, ROLE_PHARMACIST);
     $went      = batch_trace_total($trace);
     $disposed  = array_sum(array_map(static fn(array $d): float => (float) $d['quantity'], $disposals));
     //  Received minus remaining is everything that left. Dispensing
@@ -363,6 +364,7 @@ $search    = trim((string) ($_GET['q'] ?? ''));
 $productId = input_int($_GET, 'product_id');
 
 $counts  = batch_state_counts();
+$drift   = (is_admin() || user_has_role(ROLE_MANAGER, ROLE_PHARMACIST)) ? batch_drift() : [];
 $filters = ['state' => $state, 'q' => $search, 'product_id' => $productId];
 
 /*  Counted once, then fetched once. The first version called
@@ -400,6 +402,41 @@ $baseQuery = array_filter([
         <?= toolbar_apply('modules/inventory/batches.php', ['state']) ?>
     </form>
 </div>
+
+<?php if ($drift): ?>
+    <div class="alert alert--warning" role="alert" style="flex-direction:column; align-items:stretch; gap:10px;">
+        <div>
+            <strong>Batch / Stock Drift Detected (<?= count($drift) ?> medicine<?= count($drift) === 1 ? '' : 's' ?>):</strong>
+            The headline stock quantity disagrees with the sum of remaining batches. Reconcile via Stock Take or batch write-off to prevent dispensing refusals.
+        </div>
+        <div class="table-wrap">
+            <table class="data-table">
+                <thead>
+                    <tr>
+                        <th>Medicine</th>
+                        <th class="ta-right">Headline Stock</th>
+                        <th class="ta-right">Batch Sum</th>
+                        <th class="ta-right">Difference</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <?php foreach (array_slice($drift, 0, 8) as $dr): ?>
+                        <tr>
+                            <td>
+                                <a href="<?= e(url('modules/inventory/batches.php?product_id=' . (int) $dr['product_id'])) ?>">
+                                    <strong><?= e($dr['name']) ?></strong>
+                                </a>
+                            </td>
+                            <td class="ta-right"><?= e(num($dr['stock_quantity'], 2)) ?></td>
+                            <td class="ta-right"><?= e(num($dr['batch_total'], 2)) ?></td>
+                            <td class="ta-right cell-danger"><?= e(($dr['difference'] > 0 ? '+' : '') . num($dr['difference'], 2)) ?></td>
+                        </tr>
+                    <?php endforeach; ?>
+                </tbody>
+            </table>
+        </div>
+    </div>
+<?php endif; ?>
 
 <?php if ($product): ?>
     <div class="alert alert--info" role="status">

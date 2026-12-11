@@ -28,7 +28,7 @@ require_once __DIR__ . '/../bootstrap.php';
 require_once __DIR__ . '/../../../includes/icons.php';
 require_once __DIR__ . '/../../../includes/document_pdf.php';
 require_once __DIR__ . '/../../../includes/workflow.php';
-require_role(ROLE_MANAGER);
+require_role(ROLE_MANAGER, ROLE_PHARMACIST);
 require_tables('purchase_orders', 'purchase_order_items');
 
 $id = input_int($_GET, 'po_id') ?? input_int($_GET, 'id');

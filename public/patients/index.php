@@ -25,7 +25,7 @@ require_once __DIR__ . '/../../includes/patients.php';
  *  could not serve at the till or open a patient record, which
  *  nobody intended and which only showed up when a fourth role
  *  was added and the whole matrix was looked at.                */
-require_role(ROLE_SALES, ROLE_MANAGER);
+require_role(ROLE_SALES, ROLE_MANAGER, ROLE_PHARMACIST, ROLE_CLINICIAN, ROLE_NURSE, ROLE_LAB, ROLE_RECEPTIONIST);
 
 /* ── Search, as JSON, for the counter's picker ────────────── */
 if (($_GET['find'] ?? '') !== '') {
@@ -53,15 +53,21 @@ if (is_post() && in_array($_POST['_action'] ?? '', ['create', 'update'], true)) 
         $_POST
     );
     json_response(
-        ['success' => $result['ok'], 'message' => $result['message']],
+        ['success' => $result['ok'], 'message' => $result['message'], 'patient_id' => $result['patient_id'] ?? null],
         $result['ok'] ? 200 : 422
     );
 }
 
 /* ── The list ─────────────────────────────────────────────── */
 $search = trim((string) ($_GET['q'] ?? ''));
+$filter = (string) ($_GET['filter'] ?? '');
 $where  = ['p.is_active'];
 $params = [];
+if ($filter === 'allergies') {
+    $where[] = "p.allergies IS NOT NULL AND TRIM(p.allergies) <> ''";
+} elseif ($filter === 'sha') {
+    $where[] = "p.sha_number IS NOT NULL AND TRIM(p.sha_number) <> ''";
+}
 if ($search !== '') {
     $where[] = '(LOWER(p.first_name) LIKE :q OR LOWER(p.last_name) LIKE :q
               OR LOWER(p.patient_number) LIKE :q OR p.phone LIKE :q
@@ -84,12 +90,13 @@ $patients = db_all(
 );
 
 $pageTitle    = 'Patients';
-$pageSubtitle = 'Who the medicine is for';
+$pageSubtitle = 'Patient registry, clinical charts & allergy records';
 $pageStyles   = ['forms.css'];
 $breadcrumbs  = [['label' => 'Patients']];
 
 require __DIR__ . '/../../includes/header.php';
-$baseQuery = array_filter(['q' => $search], fn($v) => $v !== '');
+$baseQuery = array_filter(['q' => $search, 'filter' => $filter], fn($v) => $v !== '');
+$autoNew   = !empty($_GET['new']);
 ?>
 
 <div class="toolbar">
@@ -97,10 +104,15 @@ $baseQuery = array_filter(['q' => $search], fn($v) => $v !== '');
         <?= icon('search', 'toolbar-search-ic') ?>
         <input type="search" name="q" value="<?= e($search) ?>" class="form-control"
                placeholder="Name, number, phone or SHA&hellip;">
+        <select name="filter" class="form-control toolbar-select" data-autosubmit>
+            <option value="">All patients</option>
+            <option value="allergies" <?= $filter === 'allergies' ? 'selected' : '' ?>>With allergies</option>
+            <option value="sha" <?= $filter === 'sha' ? 'selected' : '' ?>>SHA members</option>
+        </select>
         <?= toolbar_apply('patients/index.php') ?>
     </form>
     <button type="button" class="btn btn-primary"
-            data-modal-open="tplPatientForm" data-modal-title="Register Patient" data-modal-auto
+            data-modal-open="tplPatientForm" data-modal-title="Register Patient" data-modal-wide data-modal-auto
             data-prefill='<?= e(json_encode(['_action' => 'create', 'patient_id' => ''], JSON_UNESCAPED_SLASHES)) ?>'>
         <?= icon('plus') ?> Register Patient
     </button>
@@ -147,17 +159,22 @@ $baseQuery = array_filter(['q' => $search], fn($v) => $v !== '');
                     ], JSON_HEX_APOS | JSON_HEX_QUOT); ?>
                     <tr>
                         <td class="cell-muted"><?= e($p['patient_number']) ?></td>
-                        <td><span class="cell-title"><?= e(patient_name($p)) ?></span>
-                            <?php if (!empty($p['sha_number'])): ?>
-                                <span class="cell-sub">SHA <?= e($p['sha_number']) ?></span>
-                            <?php endif; ?>
+                        <td>
+                            <a class="cell-title" href="<?= e(url('patients/view.php?id=' . (int) $p['patient_id'])) ?>">
+                                <?= e(patient_name($p)) ?>
+                            </a>
+                            <span class="cell-sub">
+                                <?php if (!empty($p['blood_group'])): ?>
+                                    <span class="badge badge--blood" style="padding:1px 7px; font-size:10.5px;"><?= e($p['blood_group']) ?></span>
+                                <?php endif; ?>
+                                <?php if (!empty($p['sha_number'])): ?>
+                                    SHA <?= e($p['sha_number']) ?>
+                                <?php endif; ?>
+                            </span>
                         </td>
                         <td class="cell-muted"><?= e(patient_age($p['date_of_birth']) ?? '—') ?></td>
                         <td class="cell-muted"><?= e($p['phone'] ?: '—') ?></td>
                         <td>
-                            <?php /*  The one column on this page that can
-                                      matter clinically, so it is shown rather
-                                      than hidden behind an edit button. */ ?>
                             <?php if (!empty($p['allergies'])): ?>
                                 <span class="badge badge--danger" title="<?= e($p['allergies']) ?>">
                                     <?= e(mb_strimwidth($p['allergies'], 0, 40, '…')) ?>
@@ -169,7 +186,11 @@ $baseQuery = array_filter(['q' => $search], fn($v) => $v !== '');
                         <td class="ta-right"><?= e(num($p['visit_count'], 0)) ?></td>
                         <td class="ta-right">
                             <div class="row-actions">
-                                <button type="button" class="icon-btn" title="Edit"
+                                <a class="btn btn-primary btn-sm"
+                                   href="<?= e(url('patients/view.php?id=' . (int) $p['patient_id'])) ?>">Chart</a>
+                                <a class="btn btn-ghost btn-sm"
+                                   href="<?= e(url('counter/index.php?patient_id=' . (int) $p['patient_id'])) ?>" title="Dispense at Counter">Dispense</a>
+                                <button type="button" class="icon-btn" title="Edit demographics"
                                         data-modal-open="tplPatientForm" data-modal-title="Edit Patient"
                                         data-prefill="<?= e($prefill) ?>"><?= icon('edit') ?></button>
                             </div>

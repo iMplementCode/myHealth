@@ -35,6 +35,12 @@ if (!defined('BASE_PATH')) {
         </div>
     </div>
     <div class="topbar-right">
+        <?php if ($user && (is_admin() || user_has_role(ROLE_MANAGER, ROLE_PHARMACIST, ROLE_RECEPTIONIST, ROLE_SALES))): ?>
+            <a href="<?= e(url('counter/index.php')) ?>" class="topbar-cta" title="Open Dispensing Counter">
+                <?= icon('pill') ?>
+                <span>Dispense</span>
+            </a>
+        <?php endif; ?>
         <?php if ($user && function_exists('notifications_ready') && notifications_ready()):
             $noteUnread = notifications_unread_count();
             $noteList   = notifications_list(8, true);
@@ -91,7 +97,7 @@ if (!defined('BASE_PATH')) {
             </button>
         <?php endif; ?>
 
-        <button type="button" class="icon-btn" data-theme-toggle aria-label="Switch between dark and light mode" title="Toggle theme">
+        <button type="button" class="icon-btn" data-theme-toggle aria-label="Switch between clinical light and night-shift dark mode" title="Toggle clinical light / night-shift mode">
             <span class="theme-ic-dark"><?= icon('moon') ?></span>
             <span class="theme-ic-light"><?= icon('sun') ?></span>
         </button>

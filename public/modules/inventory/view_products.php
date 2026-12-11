@@ -43,7 +43,7 @@ if (is_post() && in_array($_POST['_action'] ?? '', ['create', 'update'], true)) 
     // Inventory is the Manager's to change. Reading the list stays
     // open to anyone signed in — a salesperson has to be able to
     // look a product up — but adding, editing and deleting do not.
-    require_role(ROLE_MANAGER);
+    require_role(ROLE_MANAGER, ROLE_PHARMACIST);
 
     $isCreate = $_POST['_action'] === 'create';
     $id = input_int($_POST, 'product_id');
@@ -247,7 +247,7 @@ if (is_post() && in_array($_POST['_action'] ?? '', ['create', 'update'], true)) 
 /* ── POST: delete product ─────────────────────────────────── */
 if (is_post() && ($_POST['_action'] ?? '') === 'delete') {
     csrf_check();
-    require_role(ROLE_MANAGER);
+    require_role(ROLE_MANAGER, ROLE_PHARMACIST);
     $id = input_int($_POST, 'product_id');
     $product = $id !== null ? db_one("SELECT name FROM products WHERE product_id = :id", [':id' => $id]) : null;
     if (!$product) {
@@ -395,13 +395,13 @@ if ($products) {
 // anyone signed in — a salesperson looking a product up is not a
 // privilege — but the buttons that write are the Manager's, and
 // showing a button that answers 403 is its own kind of bug.
-$canManage = is_admin() || user_has_role(ROLE_MANAGER);
+$canManage = is_admin() || user_has_role(ROLE_MANAGER, ROLE_PHARMACIST);
 
-$pageTitle    = 'Products';
-$pageSubtitle = num($total) . ' product' . ($total === 1 ? '' : 's') . ($filter ? ' · ' . ucfirst($filter) . ' stock filter' : '');
+$pageTitle    = 'Medicines & Catalog';
+$pageSubtitle = num($total) . ' item' . ($total === 1 ? '' : 's') . ($filter ? ' · ' . ucfirst($filter) . ' stock filter' : '');
 $pageStyles   = ['forms.css', 'dashboard.css'];
 $pageScripts  = ['validation.js'];
-$breadcrumbs  = [['label' => 'Inventory'], ['label' => 'Products']];
+$breadcrumbs  = [['label' => 'Pharmacy Stock'], ['label' => 'Medicines & Catalog']];
 
 require __DIR__ . '/../../../includes/header.php';
 
@@ -444,12 +444,12 @@ $baseQuery = array_filter([
         <?= export_button('modules/inventory/view_products.php', $baseQuery) ?>
         <?php if ($canManage): ?>
         <button type="button" class="btn btn-primary"
-                data-modal-open="tplProductForm" data-modal-title="Add Product" data-modal-wide data-modal-auto
+                data-modal-open="tplProductForm" data-modal-title="Add Medicine / Product" data-modal-wide data-modal-auto
                 data-prefill='<?= e(json_encode([
                     '_action' => 'create', 'product_id' => '',
                     'is_active' => 1, 'low_quantity_threshold' => 5,
                     'cost_price' => 0, 'selling_price' => 0, 'stock_quantity' => 0,
-                ], JSON_UNESCAPED_SLASHES)) ?>'><?= icon('plus') ?> Add Product</button>
+                ], JSON_UNESCAPED_SLASHES)) ?>'><?= icon('plus') ?> Add Medicine</button>
         <?php endif; ?>
     </div>
 </div>
@@ -523,11 +523,24 @@ $baseQuery = array_filter([
                                 <div>
                                     <a class="cell-title panel-link"
                                        href="<?= e(url('modules/inventory/product_card.php?id=' . (int) $p['product_id'])) ?>"
-                                       title="Where it came from, where it went, and what it made"><?= e($p['name']) ?></a>
-                                    <?php if ($isSvc): ?>
-                                        <span class="badge badge--info">Service</span>
-                                    <?php endif; ?>
-                                    <span class="cell-sub"><?= e($p['supplier_name'] ?? '—') ?></span>
+                                       title="Medicine ledger, stock movements &amp; margin"><?= e(drug_label($p)) ?></a>
+                                    <div style="display:flex; gap:5px; flex-wrap:wrap; margin-top:3px;">
+                                        <?php if ($isSvc): ?>
+                                            <span class="badge badge--info">Service</span>
+                                        <?php endif; ?>
+                                        <?php if (!empty($p['requires_rx'])): ?>
+                                            <span class="badge badge--rx">Rx</span>
+                                        <?php endif; ?>
+                                        <?php if (!empty($p['controlled_schedule'])): ?>
+                                            <span class="badge badge--controlled"><?= e(CONTROLLED_SCHEDULES[$p['controlled_schedule']] ?? 'Controlled') ?></span>
+                                        <?php endif; ?>
+                                        <?php if (($p['storage'] ?? '') === 'cold' || ($p['storage'] ?? '') === 'frozen'): ?>
+                                            <span class="badge badge--cold"><?= $p['storage'] === 'frozen' ? 'Frozen' : 'Cold 2–8°C' ?></span>
+                                        <?php endif; ?>
+                                    </div>
+                                    <span class="cell-sub">
+                                        <?= e(drug_generic_note($p) ?: ($p['supplier_name'] ?? '—')) ?>
+                                    </span>
                                 </div>
                             </div>
                         </td>

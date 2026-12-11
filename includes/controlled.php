@@ -124,9 +124,11 @@ function controlled_issues(int $productId, ?string $from = null, ?string $to = n
         $params[':to'] = $to;
     }
 
+    $hasWitness = column_exists('batch_allocations', 'witnessed_by');
     return db_all(
         'SELECT ba.dispensed_at::date AS entry_date, ba.dispensed_at,
                 ba.quantity, ba.batch_id,
+                ' . ($hasWitness ? 'ba.witnessed_by,' : 'NULL::text AS witnessed_by,') . '
                 pb.batch_number,
                 i.invoice_number, i.prescriber, i.prescription_ref,
                 pt.patient_number,
@@ -198,7 +200,8 @@ function controlled_register(int $productId, string $from, string $to): array
             'batch'     => $r['batch_number'],
             'reference' => $r['grn_number'] ?: '',
             'party'     => $r['supplier_name'] ?: 'Supplier not recorded',
-            'person'    => '',
+            'person'     => '',
+            'witnessed'  => '',
             'prescriber' => '',
         ];
     }
@@ -206,16 +209,17 @@ function controlled_register(int $productId, string $from, string $to): array
     foreach (controlled_issues($productId, $from, $to) as $i) {
         $qty = (float) $i['quantity'];
         $entries[] = [
-            'date'      => $i['entry_date'],
-            'direction' => $qty < 0 ? 'return' : 'out',
-            'quantity'  => $qty,
-            'batch'     => $i['batch_number'],
-            'reference' => $i['invoice_number'] ?: '',
+            'date'       => $i['entry_date'],
+            'direction'  => $qty < 0 ? 'return' : 'out',
+            'quantity'   => $qty,
+            'batch'      => $i['batch_number'],
+            'reference'  => $i['invoice_number'] ?: '',
             //  The patient is who the medicine was for. A register
             //  asks who received it, not who paid, and those are
             //  routinely different people.
-            'party'     => $i['patient_name'] ?: ($i['customer_name'] ?: ''),
-            'person'    => $i['dispensed_by_name'] ?: '',
+            'party'      => $i['patient_name'] ?: ($i['customer_name'] ?: ''),
+            'person'     => $i['dispensed_by_name'] ?: '',
+            'witnessed'  => $i['witnessed_by'] ?: '',
             'prescriber' => $i['prescriber'] ?: '',
         ];
     }

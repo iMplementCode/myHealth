@@ -25,6 +25,8 @@ require_once __DIR__ . '/../../includes/document_pdf.php';
 // Not loaded by bootstrap, so it is asked for here rather than
 // relied upon — an undefined function is a blank receipt.
 require_once __DIR__ . '/../../includes/cashbook.php';
+require_once __DIR__ . '/../../includes/pharmacy.php';
+require_once __DIR__ . '/../../includes/dispensing.php';
 require_tables('invoices', 'invoice_items');
 
 $id = input_int($_GET, 'id');
@@ -33,12 +35,15 @@ if ($id === null) {
     redirect('invoices/index.php');
 }
 
+$hasPatient = column_exists('invoices', 'patient_id') && table_exists('patients');
 $inv = db_one(
     "SELECT i.*, cur.code AS currency_code, cur.symbol AS currency_symbol,
             c.company_name, c.first_name, c.last_name, c.tax_pin,
+            " . ($hasPatient ? "pt.patient_number, TRIM(CONCAT(pt.first_name, ' ', pt.last_name)) AS patient_name," : "NULL AS patient_number, NULL AS patient_name,") . "
             TRIM(CONCAT(u.first_name, ' ', u.last_name)) AS issued_by_name
      FROM invoices i
      LEFT JOIN customers c ON c.customer_id = i.customer_id
+     " . ($hasPatient ? "LEFT JOIN patients pt ON pt.patient_id = i.patient_id" : "") . "
      LEFT JOIN currencies cur ON cur.currency_id = i.currency_id
      LEFT JOIN users u ON u.user_id = i.issued_by
      WHERE i.invoice_id = :id",
@@ -50,13 +55,24 @@ if (!$inv) {
 }
 
 $items = db_all(
-    "SELECT ii.*, p.name AS product_name
+    "SELECT ii.*, p.name AS product_name, p.strength, p.dosage_form
      FROM invoice_items ii
      JOIN products p ON p.product_id = ii.product_id
      WHERE ii.invoice_id = :id
      ORDER BY ii.invoice_item_id",
     [':id' => $id]
 );
+
+// Group batch allocations by product_id so each medicine prints its batch & expiry.
+$batchesByProd = [];
+foreach (batch_allocations_for('invoices', $id) as $ba) {
+    if ((float) $ba['quantity'] <= 0) continue;
+    $label = 'Batch ' . $ba['batch_number'];
+    if (!empty($ba['expiry_date'])) {
+        $label .= ' (Exp ' . fmt_date($ba['expiry_date'], 'M Y') . ')';
+    }
+    $batchesByProd[(int) $ba['product_id']][] = $label;
+}
 
 $symbol = $inv['currency_symbol'] ?: 'KES';
 
@@ -70,12 +86,25 @@ $amt = static fn($v) => num((float) $v, 2);
 // ── What was sold ────────────────────────────────────────────
 $rows = [];
 foreach ($items as $it) {
+    $sub = [];
+    $pid = (int) $it['product_id'];
+    if (!empty($batchesByProd[$pid])) {
+        $sub[] = implode(', ', array_unique($batchesByProd[$pid]));
+    }
+    if (!empty($it['dosage_instructions'])) {
+        $sub[] = 'Sig: ' . trim((string) $it['dosage_instructions']);
+    }
     $rows[] = [
-        'name'       => $it['product_name'],
+        'name'       => drug_label([
+            'name'        => $it['product_name'],
+            'strength'    => $it['strength'] ?? null,
+            'dosage_form' => $it['dosage_form'] ?? null,
+        ]),
         'qty'        => num($it['quantity'], (float) $it['quantity'] == (int) $it['quantity'] ? 0 : 2),
         'unit_price' => $amt($it['unit_price']),
         'discount'   => (float) $it['discount'] > 0.005 ? $amt($it['discount']) : null,
         'amount'     => $amt($it['subtotal']),
+        'sub'        => $sub,
     ];
 }
 
@@ -85,18 +114,24 @@ $meta = [
     ['Date', fmt_date($inv['issue_date'], 'd M Y')],
 ];
 
-$customer = customer_display_name($inv);
-if ($customer !== '') {
-    $meta[] = ['Customer', $customer];
+if (!empty($inv['patient_name'])) {
+    $meta[] = ['Patient', $inv['patient_name'] . (!empty($inv['patient_number']) ? ' (' . $inv['patient_number'] . ')' : '')];
 }
-// A customer's own PIN, because without it they cannot claim the
-// VAT on this receipt back. It is the single most common reason
-// somebody brings a till slip back to the counter.
+$customer = customer_display_name($inv);
+if ($customer !== '' && (empty($inv['patient_name']) || stripos($customer, 'walk-in') === false)) {
+    $meta[] = ['Payer', $customer];
+}
+if (!empty($inv['prescriber'])) {
+    $meta[] = ['Prescriber', $inv['prescriber']];
+}
+if (!empty($inv['prescription_ref'])) {
+    $meta[] = ['Rx Ref', $inv['prescription_ref']];
+}
 if (!empty($inv['tax_pin'])) {
     $meta[] = ['Cust PIN', $inv['tax_pin']];
 }
 if (!empty($inv['issued_by_name'])) {
-    $meta[] = ['Served by', $inv['issued_by_name']];
+    $meta[] = ['Dispensed by', $inv['issued_by_name']];
 }
 
 // ── The money ────────────────────────────────────────────────
@@ -148,7 +183,7 @@ stream_receipt_pdf([
     // "TAX INVOICE" only when tax was actually charged. Calling a
     // receipt with no VAT on it a tax invoice is a claim the
     // business is not entitled to make.
-    'title'      => (float) $inv['tax_amount'] > 0.005 ? 'TAX INVOICE' : 'INVOICE',
+    'title'      => (float) $inv['tax_amount'] > 0.005 ? 'TAX INVOICE' : 'DISPENSING RECEIPT',
     'filename'   => pdf_document_filename('Receipt', $inv['invoice_number']),
     'download'   => !empty($_GET['dl']),
     'meta'       => $meta,
@@ -159,5 +194,5 @@ stream_receipt_pdf([
     'balance'    => $balance,
     'item_count' => $count . ' item' . ($count === 1 ? '' : 's'),
     'tax_note'   => $inv['tax_note'] ?? null,
-    'footer'     => 'Thank you for your business',
+    'footer'     => 'Wishing you good health · Keep medicines out of reach of children',
 ]);

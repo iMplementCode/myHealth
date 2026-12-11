@@ -27,7 +27,7 @@ require_once __DIR__ . '/../../includes/icons.php';
 
 //  Controlled stock is the Manager's responsibility, and the
 //  register names patients. Same guard as every other report.
-require_role(ROLE_MANAGER);
+require_role(ROLE_MANAGER, ROLE_PHARMACIST);
 
 ['from' => $from, 'to' => $to] = report_period($_GET);
 
@@ -78,6 +78,7 @@ if ($drug && wants_export()) {
                 ['label' => 'From / to',  'key' => 'party'],
                 ['label' => 'Prescriber', 'key' => 'prescriber'],
                 ['label' => 'Dispensed by', 'key' => 'person'],
+                ['label' => 'Witnessed by', 'key' => 'witnessed'],
                 ['label' => 'In',         'key' => 'qty_in',  'type' => 'number'],
                 ['label' => 'Out',        'key' => 'qty_out', 'type' => 'number'],
                 ['label' => 'Balance',    'key' => 'balance', 'type' => 'number'],
@@ -91,6 +92,7 @@ if ($drug && wants_export()) {
                     'party'      => $e['party'],
                     'prescriber' => $e['prescriber'],
                     'person'     => $e['person'],
+                    'witnessed'  => $e['witnessed'] ?? '',
                     'qty_in'     => $e['direction'] === 'in' ? $e['quantity'] : null,
                     'qty_out'    => $e['direction'] === 'in' ? null : $e['quantity'],
                     'balance'    => $e['balance'],
@@ -206,6 +208,7 @@ require __DIR__ . '/_period_bar.php';
                             <th>From / to</th>
                             <th>Prescriber</th>
                             <th>Dispensed by</th>
+                            <th>Witnessed by</th>
                             <th class="ta-right">In</th>
                             <th class="ta-right">Out</th>
                             <th class="ta-right">Balance</th>
@@ -213,11 +216,11 @@ require __DIR__ . '/_period_bar.php';
                     </thead>
                     <tbody>
                         <tr>
-                            <td colspan="9"><em>Balance brought forward</em></td>
+                            <td colspan="10"><em>Balance brought forward</em></td>
                             <td class="ta-right"><strong><?= e(num($register['opening'], 2)) ?></strong></td>
                         </tr>
                         <?php if (!$register['entries']): ?>
-                            <tr><td colspan="10" class="table-empty">
+                            <tr><td colspan="11" class="table-empty">
                                 Nothing received or issued in this period.
                             </td></tr>
                         <?php endif; ?>
@@ -242,6 +245,7 @@ require __DIR__ . '/_period_bar.php';
                                 </td>
                                 <td><?= e($entry['prescriber'] ?: '—') ?></td>
                                 <td><?= e($entry['person'] ?: '—') ?></td>
+                                <td><?= e(($entry['witnessed'] ?? '') ?: '—') ?></td>
                                 <td class="ta-right">
                                     <?= $entry['direction'] === 'in' ? e(num($entry['quantity'], 2)) : '' ?>
                                 </td>

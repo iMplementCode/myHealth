@@ -79,6 +79,20 @@ function icon(string $name, string $class = ''): string
         /* A warranty is a promise of protection, and a shield with a
            tick is the one shape that reads as both at 15px. */
         'shield'   => '<path d="M12 2l8 3.5v6c0 4.5-3.2 8.6-8 10.5-4.8-1.9-8-6-8-10.5v-6z"/><polyline points="9 11.5 11.2 13.7 15.5 9.4"/>',
+        /* ── Clinical pharmacy & hospital icons ────────────── */
+        'medical-cross' => '<path d="M9 3h6v6h6v6h-6v6H9v-6H3V9h6V3z"/>',
+        'pill'          => '<path d="m10.5 20.5 10-10a4.95 4.95 0 1 0-7-7l-10 10a4.95 4.95 0 1 0 7 7Z"/><line x1="8.5" y1="8.5" x2="15.5" y2="15.5"/>',
+        'rx'            => '<path d="M6 4h6a4 4 0 0 1 0 8H6V4z"/><line x1="6" y1="12" x2="6" y2="20"/><line x1="10" y1="12" x2="18" y2="20"/><line x1="18" y1="12" x2="12" y2="20"/>',
+        'stethoscope'   => '<path d="M4.8 2.3A.3.3 0 1 0 5 2H4a2 2 0 0 0-2 2v5a6 6 0 0 0 6 6v0a6 6 0 0 0 6-6V4a2 2 0 0 0-2-2h-1a.2.2 0 1 0 .3.3"/><path d="M8 15v1a6 6 0 0 0 6 6v0a6 6 0 0 0 6-6v-4"/><circle cx="20" cy="10" r="2"/>',
+        'heart-pulse'   => '<polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/>',
+        'snowflake'     => '<line x1="12" y1="2" x2="12" y2="22"/><line x1="2" y1="12" x2="22" y2="12"/><line x1="4.93" y1="4.93" x2="19.07" y2="19.07"/><line x1="19.07" y1="4.93" x2="4.93" y2="19.07"/>',
+        'hospital'      => '<path d="M3 21h18"/><path d="M5 21V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v16"/><path d="M12 7v6"/><path d="M9 10h6"/><path d="M9 21v-4h6v4"/>',
+        'printer'       => '<polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/>',
+        'flask'         => '<path d="M9 3h6"/><path d="M10 3v6.5L4.5 19a2 2 0 0 0 1.7 3h11.6a2 2 0 0 0 1.7-3L14 9.5V3"/><line x1="7.5" y1="15" x2="16.5" y2="15"/>',
+        'bed'           => '<path d="M2 4v16"/><path d="M2 8h18a2 2 0 0 1 2 2v10"/><path d="M2 17h20"/><path d="M6 8v9"/><circle cx="6.5" cy="12" r="1.5"/>',
+        'scale'         => '<line x1="12" y1="3" x2="12" y2="21"/><line x1="5" y1="21" x2="19" y2="21"/><path d="M3 7h18"/><path d="M5 7l-2 6h6l-2-6"/><path d="M17 7l-2 6h6l-2-6"/>',
+        'chevron-left'  => '<polyline points="15 18 9 12 15 6"/>',
+        'save'          => '<path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><polyline points="17 21 17 13 7 13 7 21"/><polyline points="7 3 7 8 15 8"/>',
     ];
 
     $body = $paths[$name] ?? $paths['box'];

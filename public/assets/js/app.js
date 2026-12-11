@@ -1,5 +1,5 @@
 /* ============================================================
-   iMplement ERP — Core JavaScript (app.js)
+   myHealth Pharmacy & Hospital — Core JavaScript (app.js)
    ------------------------------------------------------------
    Reusable, dependency-free UI modules wired up via data-*
    attributes. No inline JS lives in the PHP pages.
@@ -96,7 +96,7 @@
         });
     };
 
-    /* ── Sidebar toggle (mobile) ─────────────────────────── */
+    /* ── Sidebar toggle (mobile drawer + desktop collapse) ── */
     function initSidebar() {
         const sidebar = document.getElementById('sidebar');
         if (!sidebar) return;
@@ -104,6 +104,27 @@
             btn.addEventListener('click', () => sidebar.classList.toggle('is-open')));
         document.querySelectorAll('[data-sidebar-close]').forEach((el) =>
             el.addEventListener('click', () => sidebar.classList.remove('is-open')));
+
+        const root = document.documentElement;
+        const collapseBtns = document.querySelectorAll('[data-sidebar-collapse]');
+        const syncCollapseAttrs = () => {
+            const collapsed = root.classList.contains('sidebar-collapsed');
+            collapseBtns.forEach((btn) => {
+                btn.setAttribute('aria-expanded', collapsed ? 'false' : 'true');
+                btn.setAttribute('title', collapsed ? 'Expand sidebar' : 'Collapse sidebar');
+                btn.setAttribute('aria-label', collapsed ? 'Expand sidebar' : 'Collapse sidebar');
+            });
+        };
+        syncCollapseAttrs();
+        collapseBtns.forEach((btn) => {
+            btn.addEventListener('click', () => {
+                const collapsed = root.classList.toggle('sidebar-collapsed');
+                try {
+                    localStorage.setItem('myhealth-sidebar', collapsed ? 'collapsed' : 'expanded');
+                } catch (e) { /* private mode */ }
+                syncCollapseAttrs();
+            });
+        });
     }
 
     /* ── Collapsible nav groups ──────────────────────────── */
@@ -111,7 +132,21 @@
         document.querySelectorAll('[data-nav-toggle]').forEach((btn) => {
             btn.addEventListener('click', () => {
                 const group = btn.closest('[data-nav-group]');
-                if (group) group.classList.toggle('is-open');
+                if (!group) return;
+                // Clicking a group icon while the desktop sidebar is collapsed
+                // expands the rail so its child links are immediately usable.
+                if (document.documentElement.classList.contains('sidebar-collapsed') && window.innerWidth > 960) {
+                    document.documentElement.classList.remove('sidebar-collapsed');
+                    try { localStorage.setItem('myhealth-sidebar', 'expanded'); } catch (e) {}
+                    document.querySelectorAll('[data-sidebar-collapse]').forEach((b) => {
+                        b.setAttribute('aria-expanded', 'true');
+                        b.setAttribute('title', 'Collapse sidebar');
+                        b.setAttribute('aria-label', 'Collapse sidebar');
+                    });
+                    group.classList.add('is-open');
+                    return;
+                }
+                group.classList.toggle('is-open');
             });
         });
     }
@@ -800,67 +835,19 @@
         });
     }
 
-    /* ── A header checkbox that ticks its column ─────────────
-       Used on the warranty note screen, where every line is
-       covered by default and the exceptions are unticked. The
-       header box also reflects the column: untick one line and it
-       stops claiming everything is selected. */
-    function initCheckAll() {
-        document.querySelectorAll('[data-check-all]').forEach((master) => {
-            const table = master.closest('table');
-            if (!table) return;
-
-            const boxes = () => Array.from(
-                table.querySelectorAll('tbody input[type="checkbox"]'));
-
-            master.addEventListener('change', () => {
-                boxes().forEach((b) => { b.checked = master.checked; });
-            });
-
-            table.addEventListener('change', (e) => {
-                if (!e.target.matches('tbody input[type="checkbox"]')) return;
-                const all = boxes();
-                const on = all.filter((b) => b.checked).length;
-                master.checked = on === all.length;
-                master.indeterminate = on > 0 && on < all.length;
-            });
-        });
-    }
-
-    /* ── Cover starts on installation, else delivery ─────────
-       Section 1 of the warranty terms says exactly this, so the
-       form works it out rather than asking somebody to. It stops
-       following the moment the field is edited by hand: an
-       override that gets silently undone is worse than no help
-       at all. */
-    function initCoverStart() {
-        const start = document.querySelector('[data-cover-start]');
-        const sources = document.querySelectorAll('[data-cover-source]');
-        if (!start || !sources.length) return;
-
-        let overridden = false;
-        start.addEventListener('input', () => { overridden = true; });
-
-        sources.forEach((src) => {
-            src.addEventListener('change', () => {
-                if (overridden) return;
-                const vals = Array.from(sources).map((s) => s.value).filter(Boolean);
-                // Installation wins where there is one; it is last in
-                // the DOM, so the last non-empty value is the answer.
-                if (vals.length) start.value = vals[vals.length - 1];
-            });
-        });
-    }
-
-    /* ── Theme (dark / light) toggle ─────────────────────── */
+    /* ── Theme (clinical light default / night-shift dark) toggle ── */
     function initThemeToggle() {
         document.querySelectorAll('[data-theme-toggle]').forEach((btn) => {
             btn.addEventListener('click', () => {
                 const root = document.documentElement;
-                const next = root.getAttribute('data-theme') === 'light' ? 'dark' : 'light';
-                if (next === 'light') root.setAttribute('data-theme', 'light');
+                const next = root.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
+                if (next === 'dark') root.setAttribute('data-theme', 'dark');
                 else root.removeAttribute('data-theme');
-                try { localStorage.setItem('erp-theme', next); } catch (e) { /* private mode */ }
+                try {
+                    localStorage.setItem('myhealth-theme', next);
+                    localStorage.removeItem('erp-theme');
+                } catch (e) { /* private mode */ }
+                window.dispatchEvent(new CustomEvent('myhealth:theme-change', { detail: { theme: next } }));
             });
         });
     }
@@ -1297,8 +1284,6 @@
         initMobilePickers();
         initPrintButtons();
         initThemeToggle();
-        initCheckAll();
-        initCoverStart();
     });
 
     window.App = App;

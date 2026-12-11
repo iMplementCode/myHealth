@@ -23,7 +23,7 @@ require_once __DIR__ . '/../../../includes/export.php';
 // Purchasing is a Manager's module: the menu has always hidden it
 // from everyone else, but hiding a link is not access control —
 // the page was reachable by anyone who knew the URL.
-require_role(ROLE_MANAGER);
+require_role(ROLE_MANAGER, ROLE_PHARMACIST);
 
 /* ── AJAX: receive goods against a purchase order ─────────── */
 // Receiving is what brings stock in, so it runs in one transaction:

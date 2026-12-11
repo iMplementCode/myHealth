@@ -18,7 +18,7 @@ require_once __DIR__ . '/../../../includes/icons.php';
 // Purchasing is a Manager's module: the menu has always hidden it
 // from everyone else, but hiding a link is not access control —
 // the page was reachable by anyone who knew the URL.
-require_role(ROLE_MANAGER);
+require_role(ROLE_MANAGER, ROLE_PHARMACIST);
 
 /* ── AJAX: update supplier (edit modal) ───────────────────── */
 if (is_post() && in_array($_POST['_action'] ?? '', ['create', 'update'], true)) {

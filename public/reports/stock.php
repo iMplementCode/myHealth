@@ -18,7 +18,7 @@
 require_once __DIR__ . '/../../includes/bootstrap.php';
 require_once __DIR__ . '/../../includes/reports.php';
 require_once __DIR__ . '/../../includes/export.php';
-require_role(ROLE_MANAGER);
+require_role(ROLE_MANAGER, ROLE_PHARMACIST);
 
 $filter = input($_GET, 'show');
 if (!in_array($filter, ['all', 'low', 'out', 'held'], true)) {

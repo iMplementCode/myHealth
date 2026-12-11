@@ -69,25 +69,28 @@ $year    = date('Y');
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <meta name="theme-color" content="#0a0b10">
+    <meta name="theme-color" content="#0f766e">
     <title>Sign in · <?= e(APP_NAME) ?></title>
-    <link rel="stylesheet" href="<?= e(url('assets/css/style.css')) ?>">
-    <link rel="stylesheet" href="<?= e(url('assets/css/forms.css')) ?>">
+    <script nonce="<?= csp_nonce() ?>">(function(){try{if(localStorage.getItem('myhealth-theme')==='dark'){document.documentElement.setAttribute('data-theme','dark');}}catch(e){}})();</script>
+    <link rel="stylesheet" href="<?= e(asset('assets/css/style.css')) ?>">
+    <link rel="stylesheet" href="<?= e(asset('assets/css/forms.css')) ?>">
 </head>
 
 <body class="auth-body">
     <div class="auth-wrap">
         <div class="auth-card">
             <div class="auth-brand">
-                <span class="brand-mark brand-mark--lg">mH</span>
+                <span class="brand-mark brand-mark--lg" aria-hidden="true">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 3h6v6h6v6h-6v6H9v-6H3V9h6V3z"/></svg>
+                </span>
                 <div class="auth-brand-text">
-                    <span class="auth-brand-name">iMplement<span class="brand-accent">ERP</span></span>
-                    <span class="auth-brand-sub">Pharmacy & Dispensary</span>
+                    <span class="auth-brand-name">my<span class="brand-accent">Health</span></span>
+                    <span class="auth-brand-sub">Pharmacy &amp; Hospital Management</span>
                 </div>
             </div>
 
-            <h1 class="auth-title">Sign in to your account</h1>
-            <p class="auth-lead">Enter your credentials to access the dashboard.</p>
+            <h1 class="auth-title">Clinical Portal Sign In</h1>
+            <p class="auth-lead">Sign in to access dispensing, patient charts, and facility operations.</p>
 
             <?php foreach ($flashes as $f): ?>
                 <div class="alert alert--<?= e($f['type']) ?>"><span><?= e($f['message']) ?></span></div>
@@ -106,7 +109,7 @@ $year    = date('Y');
                     <label for="email" class="form-label">Email or username</label>
                     <input type="text" id="email" name="email" class="form-control"
                            value="<?= e($email) ?>" required autofocus autocomplete="username"
-                           placeholder="you@company.com or username">
+                           placeholder="you@facility.org or username">
                 </div>
 
                 <div class="form-group">

@@ -1,10 +1,45 @@
 /* ============================================================
-   iMplement ERP — Dashboard styles (dashboard.css)
-   Summary cards, mini metrics, quick actions, charts, feeds.
+   myHealth Pharmacy & Hospital — Dashboard styles
+   Clinical hero banner, KPI cards, triage & Rx feeds, charts.
    Depends on style.css tokens.
    ============================================================ */
 
-/* ─── Summary cards ─────────────────────────────────────── */
+/* ─── Clinical welcome & action banner ──────────────────── */
+.clinical-hero {
+    display: flex; align-items: center; justify-content: space-between; gap: 20px; flex-wrap: wrap;
+    padding: 20px 24px;
+    background: linear-gradient(135deg, #0f766e 0%, #0369a1 100%);
+    color: #ffffff;
+    border-radius: var(--radius-lg);
+    box-shadow: 0 8px 24px rgba(15, 118, 110, 0.20);
+}
+.clinical-hero-main { display: flex; align-items: center; gap: 14px; min-width: 0; }
+.clinical-hero-emblem {
+    width: 46px; height: 46px; border-radius: 12px;
+    display: grid; place-items: center;
+    background: rgba(255, 255, 255, 0.16);
+    border: 1px solid rgba(255, 255, 255, 0.25);
+    flex-shrink: 0;
+}
+.clinical-hero-emblem svg { width: 22px; height: 22px; color: #ffffff; }
+.clinical-hero-title { font-size: 18px; font-weight: 800; letter-spacing: -0.02em; }
+.clinical-hero-sub { font-size: 13px; color: rgba(255, 255, 255, 0.86); margin-top: 2px; }
+.clinical-hero-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.hero-btn {
+    display: inline-flex; align-items: center; gap: 7px;
+    padding: 9px 14px; border-radius: var(--radius);
+    font-size: 13px; font-weight: 600;
+    background: rgba(255, 255, 255, 0.15);
+    border: 1px solid rgba(255, 255, 255, 0.26);
+    color: #ffffff;
+    transition: var(--transition);
+}
+.hero-btn:hover { background: rgba(255, 255, 255, 0.24); transform: translateY(-1px); }
+.hero-btn--solid { background: #ffffff; color: #0f5f59; border-color: #ffffff; }
+.hero-btn--solid:hover { background: #f0fdfa; color: #0f5f59; }
+.hero-btn svg { width: 15px; height: 15px; }
+
+/* ─── Summary KPI cards ─────────────────────────────────── */
 .stat-grid {
     display: grid;
     grid-template-columns: repeat(4, 1fr);
@@ -16,9 +51,10 @@
     background: var(--panel);
     border: 1px solid var(--border);
     border-radius: var(--radius-lg);
-    transition: transform var(--transition), border-color var(--transition);
+    box-shadow: var(--shadow-sm);
+    transition: transform var(--transition), border-color var(--transition), box-shadow var(--transition);
 }
-.stat-card:hover { transform: translateY(-2px); border-color: var(--ink-muted); }
+.stat-card:hover { transform: translateY(-2px); border-color: var(--primary); box-shadow: var(--shadow); }
 .stat-ic {
     width: 46px; height: 46px;
     display: grid; place-items: center;
@@ -26,41 +62,48 @@
     flex-shrink: 0;
 }
 .stat-ic svg { width: 22px; height: 22px; }
-.stat-body { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
-.stat-label { font-size: 12px; color: var(--ink-soft); font-weight: 500; }
-.stat-value { font-size: 20px; font-weight: 700; letter-spacing: -0.02em; white-space: nowrap; }
+.stat-body { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.stat-label { font-size: 12px; color: var(--ink-soft); font-weight: 600; }
+.stat-value { font-size: 20px; font-weight: 800; letter-spacing: -0.02em; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.stat-sub { font-size: 11.5px; color: var(--ink-soft); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
 .stat-card--primary .stat-ic { background: var(--primary-dim); color: var(--primary); }
 .stat-card--green   .stat-ic { background: var(--green-dim);   color: var(--green); }
-.stat-card--violet  .stat-ic { background: var(--violet-dim);  color: #a78bfa; }
+.stat-card--violet  .stat-ic,
+.stat-card--blue    .stat-ic { background: var(--violet-dim);  color: var(--violet); }
 .stat-card--gold    .stat-ic { background: var(--gold-dim);    color: var(--gold); }
+.stat-card--red     .stat-ic { background: var(--red-dim);     color: var(--red); }
+.stat-card--red { border-color: rgba(220, 38, 38, 0.35); }
 
 /* ─── Mini metrics ──────────────────────────────────────── */
-.mini-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; }
+.mini-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; }
 .mini-card {
-    padding: 16px 18px;
+    padding: 15px 18px;
     background: var(--panel);
     border: 1px solid var(--border);
     border-radius: var(--radius);
-    display: flex; flex-direction: column; gap: 6px;
+    box-shadow: var(--shadow-sm);
+    display: flex; flex-direction: column; gap: 5px;
+    transition: border-color var(--transition), transform var(--transition);
 }
-.mini-label { font-size: 12px; color: var(--ink-soft); }
-.mini-value { font-size: 18px; font-weight: 700; }
-.mini-card--warn { border-color: rgba(240,180,41,0.4); }
+.mini-card:hover { border-color: var(--primary); transform: translateY(-1px); }
+.mini-label { font-size: 12px; color: var(--ink-soft); font-weight: 500; }
+.mini-value { font-size: 18px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.mini-card--warn { border-color: rgba(217, 119, 6, 0.45); }
 .mini-card--warn .mini-value { color: var(--gold); }
-.mini-card--danger { border-color: rgba(239,68,68,0.4); }
+.mini-card--danger { border-color: rgba(220, 38, 38, 0.45); }
 .mini-card--danger .mini-value { color: var(--red); }
 
 /* ─── Quick actions ─────────────────────────────────────── */
 .shortcut-grid {
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+    grid-template-columns: repeat(auto-fill, minmax(145px, 1fr));
     gap: 12px;
     padding: 18px;
 }
 .shortcut {
-    display: flex; flex-direction: column; align-items: center; gap: 10px;
-    padding: 18px 12px;
+    display: flex; flex-direction: column; align-items: center; gap: 9px;
+    padding: 16px 12px;
     background: var(--panel2);
     border: 1px solid var(--border);
     border-radius: var(--radius);
@@ -81,10 +124,10 @@
 /* ─── Charts ────────────────────────────────────────────── */
 .chart-row { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
 .chart-panel .panel-head { align-items: baseline; }
-.chart-wrap { padding: 18px; position: relative; min-height: 200px; }
+.chart-wrap { padding: 18px; position: relative; min-height: 220px; }
 .chart-empty { text-align: center; color: var(--ink-soft); padding: 60px 0; font-size: 13px; }
 
-/* ─── Activity feed ─────────────────────────────────────── */
+/* ─── Activity / clinical queues ────────────────────────── */
 .activity-row { display: grid; grid-template-columns: repeat(2, 1fr); gap: 20px; }
 .feed { list-style: none; }
 .feed-item {
@@ -95,11 +138,12 @@
 .feed-item:last-child { border-bottom: none; }
 .feed-main { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .feed-title { font-weight: 600; font-size: 13.5px; }
+.feed-title:hover { color: var(--primary); }
 .feed-sub { font-size: 12px; color: var(--ink-soft); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.feed-meta { display: flex; align-items: center; gap: 10px; }
-.feed-amount { font-weight: 600; font-size: 13px; white-space: nowrap; }
+.feed-meta { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
+.feed-amount { font-weight: 600; font-size: 13px; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .feed-date { font-size: 12px; color: var(--ink-soft); white-space: nowrap; }
-.feed-empty { padding: 32px 20px; text-align: center; color: var(--ink-soft); font-size: 13px; }
+.feed-empty { padding: 30px 20px; text-align: center; color: var(--ink-soft); font-size: 13px; }
 
 /* ─── Responsive ────────────────────────────────────────── */
 @media (max-width: 1100px) {

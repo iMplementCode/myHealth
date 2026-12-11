@@ -30,7 +30,7 @@ require_once __DIR__ . '/../../../includes/stocktake.php';
 require_once __DIR__ . '/../../../includes/documents.php';
 require_once __DIR__ . '/../../../includes/cashbook.php';
 require_once __DIR__ . '/../../../includes/export.php';
-require_role(ROLE_MANAGER);
+require_role(ROLE_MANAGER, ROLE_PHARMACIST);
 require_tables('stock_counts', 'stock_count_items', 'inventory_transactions');
 
 $countId = input_int($_GET, 'id');
