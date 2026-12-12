@@ -27,7 +27,7 @@ require_once __DIR__ . '/../bootstrap.php';
 require_once __DIR__ . '/../../../includes/icons.php';
 require_once __DIR__ . '/../../../includes/workflow.php';   // status_label / status_tone
 require_once __DIR__ . '/../../../includes/product_ledger.php';
-require_login();
+\MyHealth\Core\Auth\AccessControl::requireCapability(\MyHealth\Core\Auth\AccessControl::CAP_COST_VISIBILITY);
 require_tables('products', 'invoice_items');
 
 $id      = input_int($_GET, 'id') ?? 0;

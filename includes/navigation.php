@@ -109,6 +109,8 @@ function nav_items(): array
             'children' => [
                 ['label' => 'Medicines & Catalog',    'icon' => 'pill',      'href' => 'modules/inventory/view_products.php'],
                 ['label' => 'Add Medicine',           'icon' => 'plus',      'href' => 'modules/inventory/view_products.php?new=1'],
+                ['label' => 'Import CSV',             'icon' => 'in',        'href' => 'modules/inventory/import_products.php',
+                 'roles' => $stockMgrRoles],
                 ['label' => 'Batches & Expiry',       'icon' => 'clock',     'href' => 'modules/inventory/batches.php'],
                 ['label' => 'Stock Take',             'icon' => 'clipboard', 'href' => 'modules/inventory/stock_take.php',
                  'roles' => $stockMgrRoles],

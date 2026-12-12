@@ -18,7 +18,7 @@
  */
 
 require_once __DIR__ . '/../../includes/bootstrap.php';
-require_login();
+\MyHealth\Core\Auth\AccessControl::requireCapability(\MyHealth\Core\Auth\AccessControl::CAP_BILLING);
 require_once __DIR__ . '/../../includes/documents.php';
 require_once __DIR__ . '/../../includes/workflow.php';
 

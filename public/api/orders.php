@@ -50,6 +50,7 @@ header_remove('X-Powered-By');
 // Entered through the API front door; the guard in includes/
 // only exists to stop those files being requested directly.
 define('APP_BOOTSTRAPPED', true);
+define('APP_PUBLIC_API', true);
 require_once __DIR__ . '/../../config.php';
 require_once __DIR__ . '/../../includes/database.php';
 require_once __DIR__ . '/../../includes/functions.php';
@@ -58,6 +59,8 @@ require_once __DIR__ . '/../../includes/security.php';
 require_once __DIR__ . '/../../includes/documents.php';
 
 header('Content-Type: application/json; charset=utf-8');
+header('X-Content-Type-Options: nosniff');
+security_no_store();
 
 security_firewall();
 security_force_https();

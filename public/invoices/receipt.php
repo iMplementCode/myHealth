@@ -19,7 +19,7 @@
  */
 
 require_once __DIR__ . '/../../includes/bootstrap.php';
-require_login();
+\MyHealth\Core\Auth\AccessControl::requireCapability(\MyHealth\Core\Auth\AccessControl::CAP_BILLING);
 require_once __DIR__ . '/../../includes/document_pdf.php';
 // payment_method_label(), for naming how the sale was settled.
 // Not loaded by bootstrap, so it is asked for here rather than

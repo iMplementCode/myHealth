@@ -39,6 +39,8 @@ declare(strict_types=1);
 define('APP_BOOTSTRAPPED', true);
 
 require_once __DIR__ . '/../config.php';
+require_once __DIR__ . '/Core/Autoloader.php';
+\MyHealth\Core\Autoloader::register();
 require_once __DIR__ . '/database.php';
 require_once __DIR__ . '/functions.php';
 require_once __DIR__ . '/errors.php';
@@ -78,6 +80,7 @@ security_headers();
 session_store_install();
 
 auth_start_session();
+auth_revalidate_session();
 
 // An authenticated page is nobody else's to cache. Static assets
 // are served by the web server and are unaffected — they are the

@@ -53,6 +53,7 @@ header_remove('X-Powered-By');
 // Entered through the API front door; the guard in includes/
 // only exists to stop those files being requested directly.
 define('APP_BOOTSTRAPPED', true);
+define('APP_PUBLIC_API', true);
 require_once __DIR__ . '/../../config.php';
 require_once __DIR__ . '/../../includes/database.php';
 require_once __DIR__ . '/../../includes/functions.php';
@@ -61,6 +62,7 @@ require_once __DIR__ . '/../../includes/security.php';
 require_once __DIR__ . '/../../includes/catalog.php';
 
 security_firewall();
+security_force_https();
 
 // The one endpoint anyone on the internet may call without a
 // key, which makes it the one worth scraping. The limit is set
@@ -75,6 +77,8 @@ header('Vary: Origin');
 header('Access-Control-Allow-Methods: GET, OPTIONS');
 header('Access-Control-Allow-Headers: X-Api-Key, Content-Type');
 header('Content-Type: application/json; charset=utf-8');
+header('X-Content-Type-Options: nosniff');
+header('Cross-Origin-Resource-Policy: cross-origin');
 
 if (($_SERVER['REQUEST_METHOD'] ?? '') === 'OPTIONS') {
     http_response_code(204);
@@ -99,10 +103,15 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') !== 'GET') {
 // ── Optional API key ────────────────────────────────────────
 $configuredKey = (string) env('CATALOG_API_KEY', '');
 if ($configuredKey !== '') {
+    security_no_store();
     $given = $_SERVER['HTTP_X_API_KEY'] ?? '';
     if (!is_string($given) || !hash_equals($configuredKey, $given)) {
+        rate_limit_or_stop('api:badkey:' . client_ip(), 10, 60, 'failed authentications');
+        audit_log('api.auth_failed', '', null, ['ip' => client_ip(), 'endpoint' => 'products']);
         api_err('Invalid or missing API key.', 401);
     }
+} else {
+    header('Cache-Control: public, max-age=60, stale-while-revalidate=30');
 }
 
 try {

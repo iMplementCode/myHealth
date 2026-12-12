@@ -11,6 +11,7 @@
  */
 
 require_once __DIR__ . '/../bootstrap.php';
+\MyHealth\Core\Auth\AccessControl::requireCapability(\MyHealth\Core\Auth\AccessControl::CAP_BILLING);
 require_once __DIR__ . '/../../../includes/export.php';
 require_once __DIR__ . '/../../../includes/icons.php';
 

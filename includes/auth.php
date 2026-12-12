@@ -32,8 +32,7 @@ function auth_start_session(): void
         return;
     }
 
-    $secure = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off')
-        || (($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '') === 'https');
+    $secure = request_is_https();
 
     /*  Refuse a session id the browser invented.
      *
@@ -120,7 +119,7 @@ function auth_start_session(): void
 function auth_fingerprint(): string
 {
     $ua = $_SERVER['HTTP_USER_AGENT'] ?? '';
-    $ip = $_SERVER['REMOTE_ADDR'] ?? '';
+    $ip = client_ip();
 
     if (str_contains($ip, ':')) {
         $parts = explode(':', $ip);
@@ -319,11 +318,69 @@ function auth_establish_session(array $user): void
     $_SESSION['user_email'] = $user['email'];
     $_SESSION['role_id']    = $user['role_id'] !== null ? (int) $user['role_id'] : null;
     $_SESSION['role_name']  = $user['role_name'] ?? null;
-    $_SESSION['created']     = time();
-    $_SESSION['started_at']  = time();          // drives the absolute lifetime
-    $_SESSION['last_activity'] = time();
+    $_SESSION['created']          = time();
+    $_SESSION['started_at']       = time();          // drives the absolute lifetime
+    $_SESSION['last_activity']    = time();
+    $_SESSION['_auth_checked_at'] = time();
     // Bind this session to the browser it was created in.
     $_SESSION['fingerprint'] = auth_fingerprint();
+}
+
+/**
+ * Re-verify the live account status and role against the database.
+ *
+ * Runs on every state-changing POST request and at most once per 60 seconds
+ * on GET requests so deactivated accounts are evicted immediately and role
+ * demotions take effect without waiting for session expiry.
+ */
+function auth_revalidate_session(bool $force = false): void
+{
+    if (!auth_check()) {
+        return;
+    }
+
+    $now       = time();
+    $lastCheck = (int) ($_SESSION['_auth_checked_at'] ?? 0);
+    $isPost    = strtoupper((string) ($_SERVER['REQUEST_METHOD'] ?? 'GET')) === 'POST';
+
+    if (!$force && !$isPost && ($now - $lastCheck) < 60) {
+        return;
+    }
+
+    $userId = (int) $_SESSION['user_id'];
+    try {
+        $repo  = new \MyHealth\Core\Auth\UserRepository();
+        $state = $repo->findLiveAuthState($userId);
+    } catch (Throwable $e) {
+        error_log('[AUTH] live session revalidation skipped: ' . $e->getMessage());
+        return;
+    }
+
+    if ($state === null || !$state['is_active']) {
+        audit_log('auth.session_revoked_inactive', 'users', $userId, ['ip' => client_ip()]);
+        auth_logout();
+        if (PHP_SAPI !== 'cli' && !headers_sent()) {
+            auth_start_session();
+            flash('error', 'Your account is no longer active. Please contact an administrator.');
+        }
+        return;
+    }
+
+    $oldRole = $_SESSION['role_name'] ?? null;
+    $oldId   = $_SESSION['role_id'] ?? null;
+    if ($oldRole !== $state['role_name'] || $oldId !== $state['role_id']) {
+        $_SESSION['role_id']   = $state['role_id'];
+        $_SESSION['role_name'] = $state['role_name'];
+        if (session_status() === PHP_SESSION_ACTIVE && !headers_sent()) {
+            session_regenerate_id(true);
+        }
+        audit_log('auth.session_role_synced', 'users', $userId, [
+            'from' => $oldRole,
+            'to'   => $state['role_name'],
+        ]);
+    }
+
+    $_SESSION['_auth_checked_at'] = $now;
 }
 
 /** Destroy the current session and any remember-me token/cookie. */
@@ -335,9 +392,16 @@ function auth_logout(): void
     auth_clear_remember_token();
 
     $_SESSION = [];
-    if (ini_get('session.use_cookies')) {
+    if (ini_get('session.use_cookies') && !headers_sent()) {
         $p = session_get_cookie_params();
-        setcookie(session_name(), '', time() - 42000, $p['path'], $p['domain'], $p['secure'], $p['httponly']);
+        setcookie(session_name(), '', [
+            'expires'  => time() - 42000,
+            'path'     => $p['path'] ?: '/',
+            'domain'   => $p['domain'] ?: '',
+            'secure'   => (bool) ($p['secure'] ?? request_is_https()),
+            'httponly' => true,
+            'samesite' => $p['samesite'] ?: 'Lax',
+        ]);
     }
     if (session_status() === PHP_SESSION_ACTIVE) {
         session_destroy();
@@ -715,7 +779,14 @@ function auth_clear_remember_token(): void
             // ignore
         }
     }
-    setcookie(REMEMBER_COOKIE, '', time() - 42000, '/');
+    if (!headers_sent()) {
+        setcookie(
+            REMEMBER_COOKIE,
+            '',
+            \MyHealth\Core\Security\SecurityGuard::cookieOptions(time() - 42000, request_is_https())
+        );
+    }
+    unset($_COOKIE[REMEMBER_COOKIE]);
 }
 
 /* ─────────────────────────────────────────────────────────────
@@ -912,54 +983,11 @@ function staff_area_refuse(string $page): void
  */
 function login_safe_target(string $target): string
 {
-    $fallback = default_landing_page();
-
-    //  A newline would let the rest of the Location header, or
-    //  further headers, be written by whoever chose the target.
-    if ($target === '' || str_contains($target, "\n") || str_contains($target, "\r")) {
-        return $fallback;
-    }
-
-    /*  A backslash is a forward slash as far as a browser is
-     *  concerned. The WHATWG URL standard says so, and Chrome,
-     *  Firefox and Safari all do it, so "\evil.example/x.php" is
-     *  read as "//evil.example/x.php" — a URL to another site — and
-     *  the //host check below never sees it because the string it is
-     *  given starts with a backslash.
-     *
-     *  This mattered here rather than in theory. Served at the root
-     *  of a domain, which is how this is deployed, APP_URL is the
-     *  empty string, so url() turns that target into the Location
-     *  header "/\evil.example/x.php" and the browser goes to
-     *  evil.example. A phishing page reached by signing in at the
-     *  real pharmacy's own address is about as convincing as
-     *  phishing gets.
-     *
-     *  So the separators are made uniform before anything is
-     *  decided about them. No legitimate path here contains a
-     *  backslash.                                                  */
-    $target = str_replace('\\', '/', $target);
-
-    //  Anything with a scheme, or a protocol-relative //host.
-    if (preg_match('#^[a-z][a-z0-9+.-]*:#i', $target) || str_starts_with($target, '//')) {
-        return $fallback;
-    }
-    if (str_contains($target, '..')) {
-        return $fallback;
-    }
-
-    //  The stored value is a REQUEST_URI, so it carries the base
-    //  path the app is served from; url() adds that back.
-    $path = ltrim((string) parse_url($target, PHP_URL_PATH), '/');
-    if (APP_URL !== '' && str_starts_with('/' . $path, APP_URL . '/')) {
-        $path = ltrim(substr('/' . $path, strlen(APP_URL)), '/');
-    }
-    if ($path === '' || !str_ends_with($path, '.php')) {
-        return $fallback;
-    }
-
-    $query = parse_url($target, PHP_URL_QUERY);
-    return $path . ($query ? '?' . $query : '');
+    return \MyHealth\Core\Security\SecurityGuard::safeRedirectPath(
+        $target,
+        default_landing_page(),
+        APP_URL
+    );
 }
 
 /**
@@ -975,14 +1003,9 @@ function require_role(string ...$roles): void
     if (is_admin() || user_has_role(...$roles)) {
         return;
     }
-    if (wants_json()) {
-        json_response([
-            'success' => false,
-            'message' => 'You do not have permission to do that. Ask an administrator for the '
-                         . implode(' or ', $roles) . ' role.',
-        ], 403);
-    }
-    http_response_code(403);
-    include BASE_PATH . '/includes/403.php';
-    exit;
+    \MyHealth\Core\Auth\AccessControl::deny(
+        'roles:' . implode(',', $roles),
+        'You do not have permission to do that. Ask an administrator for the '
+            . implode(' or ', $roles) . ' role.'
+    );
 }

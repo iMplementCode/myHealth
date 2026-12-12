@@ -10,6 +10,7 @@
 
 /* ─── Design tokens (Clinical Light — Default) ──────────── */
 :root {
+    color-scheme: light;
     --bg:           #eef5f6;
     --panel:        #ffffff;
     --panel2:       #f5fafb;
@@ -57,6 +58,7 @@
 
 /* ─── Night-Shift Dark Theme (data-theme="dark" on <html>) ─ */
 html[data-theme="dark"] {
+    color-scheme: dark;
     --bg:           #091316;
     --panel:        #0f1d22;
     --panel2:       #14262c;
@@ -66,9 +68,9 @@ html[data-theme="dark"] {
     --border-lt:    #1a3037;
     --line:         #223c44;
     --ink:          #e8f4f6;
-    --ink-soft:     #8fb0b8;
-    --ink-dim:      #8fb0b8;
-    --ink-muted:    #516f78;
+    --ink-soft:     #9abac3;
+    --ink-dim:      #9abac3;
+    --ink-muted:    #7a9ca6;
 
     --primary:      #2dd4bf;
     --primary-hover:#14b8a6;
@@ -96,17 +98,26 @@ html[data-theme="dark"] .alert--info    { color: #5eead4; }
 html[data-theme="dark"] .alert--warning { color: #fcd34d; }
 html[data-theme="dark"] .badge--active, html[data-theme="dark"] .badge--accepted,
 html[data-theme="dark"] .badge--completed, html[data-theme="dark"] .badge--confirmed,
-html[data-theme="dark"] .badge--received, html[data-theme="dark"] .badge--dispensed { color: #6ee7b7; }
+html[data-theme="dark"] .badge--received, html[data-theme="dark"] .badge--dispensed,
+html[data-theme="dark"] .badge--verified, html[data-theme="dark"] .badge--approved,
+html[data-theme="dark"] .badge--paid, html[data-theme="dark"] .badge--discharged { color: #6ee7b7; }
 html[data-theme="dark"] .badge--inactive, html[data-theme="dark"] .badge--cancelled,
 html[data-theme="dark"] .badge--rejected, html[data-theme="dark"] .badge--expired,
-html[data-theme="dark"] .badge--danger, html[data-theme="dark"] .badge--no_show { color: #fca5a5; }
+html[data-theme="dark"] .badge--danger, html[data-theme="dark"] .badge--no_show,
+html[data-theme="dark"] .badge--stat, html[data-theme="dark"] .badge--critical { color: #fca5a5; }
 html[data-theme="dark"] .badge--draft, html[data-theme="dark"] .badge--pending,
 html[data-theme="dark"] .badge--processing, html[data-theme="dark"] .badge--partially_dispensed,
+html[data-theme="dark"] .badge--submitted, html[data-theme="dark"] .badge--in_review,
+html[data-theme="dark"] .badge--partially_paid, html[data-theme="dark"] .badge--urgent,
+html[data-theme="dark"] .badge--cleaning, html[data-theme="dark"] .badge--triage-urgent,
 html[data-theme="dark"] .badge--warn { color: #fcd34d; }
 html[data-theme="dark"] .badge--sent, html[data-theme="dark"] .badge--converted,
 html[data-theme="dark"] .badge--shipped, html[data-theme="dark"] .badge--delivered,
 html[data-theme="dark"] .badge--info, html[data-theme="dark"] .badge--scheduled,
-html[data-theme="dark"] .badge--checked_in, html[data-theme="dark"] .badge--open { color: #7dd3fc; }
+html[data-theme="dark"] .badge--checked_in, html[data-theme="dark"] .badge--open,
+html[data-theme="dark"] .badge--admitted, html[data-theme="dark"] .badge--collected,
+html[data-theme="dark"] .badge--in_progress, html[data-theme="dark"] .badge--routine,
+html[data-theme="dark"] .badge--triage-routine { color: #7dd3fc; }
 html[data-theme="dark"] .role-pill { color: #7dd3fc; }
 html[data-theme="dark"] .badge--rx { color: #fcd34d; }
 html[data-theme="dark"] .badge--controlled { color: #fca5a5; border-color: rgba(239, 68, 68, 0.45); }
@@ -211,6 +222,7 @@ svg { width: 18px; height: 18px; flex-shrink: 0; }
     align-items: center;
     justify-content: space-between;
     gap: 8px;
+    flex-shrink: 0;
     padding: 15px 14px 15px 16px;
     border-bottom: 1px solid var(--border);
     background: linear-gradient(180deg, var(--primary-dim) 0%, transparent 100%);
@@ -239,28 +251,38 @@ svg { width: 18px; height: 18px; flex-shrink: 0; }
 .sidebar-collapse-btn svg { width: 16px; height: 16px; transition: transform var(--transition); }
 
 .nav-section {
-    padding: 14px 12px 5px;
+    flex-shrink: 0;
+    padding: 16px 12px 6px;
     font-size: 10.5px;
     font-weight: 700;
     text-transform: uppercase;
     letter-spacing: 0.08em;
+    line-height: 1.3;
     color: var(--ink-muted);
     white-space: nowrap;
     overflow: hidden;
+    text-overflow: ellipsis;
 }
 .nav-section:first-child { padding-top: 4px; }
 
 .sidebar-nav {
-    flex: 1;
+    flex: 1 1 auto;
+    min-height: 0;
     overflow-y: auto;
     overflow-x: hidden;
     padding: 14px 12px;
     display: flex;
     flex-direction: column;
     gap: 2px;
+    scrollbar-width: thin;
+    scrollbar-color: var(--border) transparent;
 }
+.sidebar-nav::-webkit-scrollbar { width: 6px; }
+.sidebar-nav::-webkit-scrollbar-track { background: transparent; }
+.sidebar-nav::-webkit-scrollbar-thumb { background: var(--border); border-radius: 999px; }
 
 .nav-link {
+    flex-shrink: 0;
     display: flex;
     align-items: center;
     gap: 11px;
@@ -329,7 +351,7 @@ html[data-theme="dark"] .nav-ic--org      { color: #38bdf8; }
     .sidebar-collapse-btn { display: none; }
 }
 
-.nav-group { display: flex; flex-direction: column; }
+.nav-group { flex-shrink: 0; display: flex; flex-direction: column; }
 .nav-toggle .nav-caret {
     margin-left: auto;
     width: 15px; height: 15px;
@@ -365,7 +387,7 @@ html[data-theme="dark"] .nav-ic--org      { color: #38bdf8; }
 .nav-sub-link.is-active { color: var(--primary); }
 .nav-sub-link.is-active .nav-sub-ic { opacity: 1; }
 
-.sidebar-foot { padding: 12px; border-top: 1px solid var(--border); }
+.sidebar-foot { flex-shrink: 0; padding: 12px; border-top: 1px solid var(--border); }
 .sidebar-backdrop {
     display: none;
     position: fixed; inset: 0;
@@ -640,7 +662,7 @@ html[data-theme="dark"] .theme-ic-dark { display: none; }
     text-decoration: none; transition: background .15s, color .15s, border-color .15s;
 }
 .chip:hover { color: var(--ink); border-color: var(--primary); }
-.chip--on { background: var(--primary); border-color: var(--primary); color: #fff; }
+.chip--on { background: var(--primary); border-color: var(--primary); color: var(--primary-ink); }
 /* ─── Document trail (related documents) ────────────────── */
 .doc-trail { display: flex; flex-wrap: wrap; gap: 10px; padding: 16px 24px; }
 .trail-item {

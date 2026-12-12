@@ -86,24 +86,29 @@ function store_uploaded_images(array $files, string $folder = 'products'): array
             $errors[] = "$label is larger than 5 MB.";
             continue;
         }
-        // Only trust a file the server itself identifies as an image,
-        // and only one that really came in through an upload.
+        // Only trust a file the server itself identifies as an image
+        // with valid pixel dimensions, and only from a real HTTP upload.
         if (!is_uploaded_file($files['tmp_name'][$i])) {
             $errors[] = "$label was not a valid upload.";
             continue;
         }
-        $mime = $finfo->file($files['tmp_name'][$i]) ?: '';
-        if (!isset(IMAGE_MIME_TYPES[$mime])) {
-            $errors[] = "$label must be a JPEG, PNG, WebP or GIF.";
+        $check = \MyHealth\Core\Security\SecurityGuard::validateImageFile(
+            $files['tmp_name'][$i],
+            IMAGE_MAX_BYTES,
+            IMAGE_MIME_TYPES
+        );
+        if (!$check['ok']) {
+            $errors[] = "$label: " . ($check['error'] ?? 'must be a JPEG, PNG, WebP or GIF.');
             continue;
         }
 
-        // The stored name is generated, never taken from user input.
-        $filename = uniqid('img_', true) . '.' . IMAGE_MIME_TYPES[$mime];
+        // Cryptographically random stored name — never user-supplied or timestamp-predictable.
+        $filename = 'img_' . \MyHealth\Core\Security\SecurityGuard::secureRandomToken(16) . '.' . $check['ext'];
         if (!move_uploaded_file($files['tmp_name'][$i], $dir . $filename)) {
             $errors[] = "$label: " . (upload_dir_problem($dir) ?? "could not be saved to $dir.");
             continue;
         }
+        @chmod($dir . $filename, 0640);
 
         $uploaded[] = [
             'url'      => rtrim(UPLOAD_URL, '/') . '/' . $folder . '/' . $filename,
@@ -144,9 +149,13 @@ function store_uploaded_document(array $file, string $folder = 'documents'): arr
         return ['file' => null, 'error' => 'That was not a valid upload.'];
     }
 
-    $mime = (new finfo(FILEINFO_MIME_TYPE))->file($file['tmp_name']) ?: '';
-    if (!isset(DOCUMENT_MIME_TYPES[$mime])) {
-        return ['file' => null, 'error' => 'Attach a JPEG, PNG, WebP, GIF or PDF.'];
+    $check = \MyHealth\Core\Security\SecurityGuard::validateDocumentFile(
+        $file['tmp_name'],
+        IMAGE_MAX_BYTES,
+        DOCUMENT_MIME_TYPES
+    );
+    if (!$check['ok']) {
+        return ['file' => null, 'error' => $check['error'] ?? 'Attach a JPEG, PNG, WebP, GIF or PDF.'];
     }
 
     $folder = preg_replace('/[^a-z0-9_-]/i', '', $folder) ?: 'documents';
@@ -155,11 +164,12 @@ function store_uploaded_document(array $file, string $folder = 'documents'): arr
         return ['file' => null, 'error' => $why];
     }
 
-    $filename = uniqid('doc_', true) . '.' . DOCUMENT_MIME_TYPES[$mime];
+    $filename = 'doc_' . \MyHealth\Core\Security\SecurityGuard::secureRandomToken(16) . '.' . $check['ext'];
     if (!move_uploaded_file($file['tmp_name'], $dir . $filename)) {
         return ['file' => null, 'error' =>
             upload_dir_problem($dir) ?? 'The file could not be saved to ' . $dir . '.'];
     }
+    @chmod($dir . $filename, 0640);
 
     return [
         'file'  => [

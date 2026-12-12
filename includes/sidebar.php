@@ -87,10 +87,15 @@ $lastSection = null;
     </nav>
 
     <div class="sidebar-foot">
-        <a href="<?= e(url('logout.php')) ?>" class="nav-link nav-link--muted" title="Sign out">
-            <?= icon('logout', 'nav-ic') ?>
-            <span>Sign out</span>
-        </a>
+        <form method="POST" action="<?= e(url('logout.php')) ?>" style="margin:0;">
+            <?= csrf_field() ?>
+            <button type="submit" class="nav-link nav-link--muted"
+                    style="width:100%; border:0; background:none; text-align:left; cursor:pointer; font:inherit;"
+                    title="Sign out">
+                <?= icon('logout', 'nav-ic') ?>
+                <span>Sign out</span>
+            </button>
+        </form>
     </div>
 </aside>
 <div class="sidebar-backdrop" data-sidebar-close></div>

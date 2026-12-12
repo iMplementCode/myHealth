@@ -31,6 +31,9 @@ if (PHP_SAPI !== 'cli' && !defined('APP_BOOTSTRAPPED')) {
     exit;
 }
 
+require_once __DIR__ . '/Core/Autoloader.php';
+\MyHealth\Core\Autoloader::register();
+
 /* ─────────────────────────────────────────────────────────────
  *  Who is asking
  * ──────────────────────────────────────────────────────────── */
@@ -399,6 +402,7 @@ function security_headers(): void
     header('Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=(), usb=()');
     header('Cross-Origin-Opener-Policy: same-origin');
     header('Cross-Origin-Resource-Policy: same-origin');
+    header('X-Permitted-Cross-Domain-Policies: none');
     header_remove('X-Powered-By');
 
     // Chart.js is loaded from a CDN when it has not been vendored
@@ -578,6 +582,14 @@ function security_firewall(): void
     $method = strtoupper((string) ($_SERVER['REQUEST_METHOD'] ?? 'GET'));
     if (!in_array($method, ['GET', 'HEAD', 'POST', 'OPTIONS'], true)) {
         security_block(405, 'Method not allowed.');
+    }
+
+    // Fetch Metadata CSRF defense-in-depth: refuse cross-site browser
+    // state mutations before any handler executes, except on public
+    // cross-origin API endpoints that authenticate via X-Api-Key.
+    if (!defined('APP_PUBLIC_API')
+        && \MyHealth\Core\Security\SecurityGuard::isCrossSiteStateChange()) {
+        security_block(403, 'Cross-site request blocked.');
     }
 
     // A Host we do not answer to. Checked before anything reads it.

@@ -351,8 +351,9 @@ function xlsx_cell(string $ref, $value, string $type = 'text', int $style = 0): 
 
     if (in_array($type, XLSX_NUMERIC_TYPES, true)) {
         if (!is_numeric($value)) {
+            $safe = \MyHealth\Core\Security\SecurityGuard::neutralizeSpreadsheetCell((string) $value);
             return '<c r="' . $ref . '"' . $s . ' t="inlineStr"><is><t>'
-                 . xlsx_escape((string) $value) . '</t></is></c>';
+                 . xlsx_escape($safe) . '</t></is></c>';
         }
         return '<c r="' . $ref . '"' . $s . '><v>' . (0 + $value) . '</v></c>';
     }
@@ -360,14 +361,16 @@ function xlsx_cell(string $ref, $value, string $type = 'text', int $style = 0): 
     if ($type === 'date') {
         $serial = xlsx_date_serial((string) $value);
         if ($serial === null) {
+            $safe = \MyHealth\Core\Security\SecurityGuard::neutralizeSpreadsheetCell((string) $value);
             return '<c r="' . $ref . '"' . $s . ' t="inlineStr"><is><t>'
-                 . xlsx_escape((string) $value) . '</t></is></c>';
+                 . xlsx_escape($safe) . '</t></is></c>';
         }
         return '<c r="' . $ref . '"' . $s . '><v>' . $serial . '</v></c>';
     }
 
+    $safe = \MyHealth\Core\Security\SecurityGuard::neutralizeSpreadsheetCell((string) $value);
     return '<c r="' . $ref . '"' . $s . ' t="inlineStr"><is><t xml:space="preserve">'
-         . xlsx_escape((string) $value) . '</t></is></c>';
+         . xlsx_escape($safe) . '</t></is></c>';
 }
 
 /** Pull a column's value out of a row, honouring a callback. */

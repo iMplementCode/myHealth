@@ -115,9 +115,13 @@ if (!defined('BASE_PATH')) {
                     <a href="<?= e(url('users/edit.php?id=' . (int) $user['id'])) ?>" class="dropdown-item">
                         <?= icon('user') ?> My profile
                     </a>
-                    <a href="<?= e(url('logout.php')) ?>" class="dropdown-item dropdown-item--danger">
-                        <?= icon('logout') ?> Sign out
-                    </a>
+                    <form method="POST" action="<?= e(url('logout.php')) ?>" style="margin:0;">
+                        <?= csrf_field() ?>
+                        <button type="submit" class="dropdown-item dropdown-item--danger"
+                                style="width:100%; border:0; background:none; text-align:left; cursor:pointer; font:inherit;">
+                            <?= icon('logout') ?> Sign out
+                        </button>
+                    </form>
                 </div>
             </div>
         <?php endif; ?>

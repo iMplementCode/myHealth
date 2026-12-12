@@ -98,8 +98,8 @@ function lookup_lists(): array
             'name'   => $cname,
             'search' => $csearch,
             'order'  => "c.created_at DESC NULLS LAST, c.customer_id DESC",
-            // Read by quotes, proformas and sales orders, which a salesperson raises.
-            'role'   => LOOKUP_ANYONE,
+            // Read by quotes, proformas and sales orders — billing/dispensing roles only.
+            'role'   => \MyHealth\Core\Auth\AccessControl::rolesFor(\MyHealth\Core\Auth\AccessControl::CAP_BILLING),
         ],
 
         /* Customers that actually have an invoice: a filter option
@@ -112,8 +112,8 @@ function lookup_lists(): array
             'name'   => $cname,
             'search' => $csearch,
             'order'  => "c.customer_id DESC",
-            // Read by the invoice list, which any signed-in user may open.
-            'role'   => LOOKUP_ANYONE,
+            // Read by the invoice list — billing/dispensing roles only.
+            'role'   => \MyHealth\Core\Auth\AccessControl::rolesFor(\MyHealth\Core\Auth\AccessControl::CAP_BILLING),
         ],
         'paying_customers' => [
             'from'   => "FROM customers c",
@@ -134,8 +134,8 @@ function lookup_lists(): array
             'name'   => $cname,
             'search' => $csearch,
             'order'  => "c.customer_id DESC",
-            // Read by the delivery-note list, open to any signed-in user.
-            'role'   => LOOKUP_ANYONE,
+            // Read by the delivery-note list — delivery roles only.
+            'role'   => \MyHealth\Core\Auth\AccessControl::rolesFor(\MyHealth\Core\Auth\AccessControl::CAP_DELIVERY),
         ],
 
         /* Suppliers. Small today, and bounded anyway — a picker that
@@ -232,12 +232,15 @@ function lookup_lists(): array
             'name'   => "p.name || COALESCE(' (' || NULLIF(p.sku, '') || ')', '')",
             'search' => "TRIM(CONCAT_WS(' ', p.name, p.sku, p.barcode))",
             'order'  => "p.name",
-            // Read by quotes, proformas and sales orders.
-            'role'   => LOOKUP_ANYONE,
-            'extra'  => [
-                'price' => "TO_CHAR(p.selling_price, 'FM9999999990.00')",
-                'cost'  => "TO_CHAR(p.cost_price, 'FM9999999990.00')",
-            ],
+            // Read by quotes, proformas and sales orders. Cost price is
+            // omitted unless the caller holds CAP_COST_VISIBILITY.
+            'role'   => \MyHealth\Core\Auth\AccessControl::rolesFor(\MyHealth\Core\Auth\AccessControl::CAP_BILLING),
+            'extra'  => array_merge(
+                ['price' => "TO_CHAR(p.selling_price, 'FM9999999990.00')"],
+                \MyHealth\Core\Auth\AccessControl::canSeeCostPrices()
+                    ? ['cost' => "TO_CHAR(p.cost_price, 'FM9999999990.00')"]
+                    : []
+            ),
         ],
         'purchase_products' => [
             'from'   => "FROM products p",
@@ -323,6 +326,9 @@ function lookup_allowed(string $list): bool
     }
     if ($def['role'] === LOOKUP_ANYONE) {
         return true;
+    }
+    if (is_array($def['role'])) {
+        return \MyHealth\Core\Auth\AccessControl::hasAnyRole($def['role']);
     }
     return is_admin() || user_has_role((string) $def['role']);
 }

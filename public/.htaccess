@@ -1,5 +1,5 @@
 # ============================================================
-#  iMplement ERP — document root (Apache / cPanel)
+#  myHealth Pharmacy & Hospital — document root (Apache / cPanel)
 # ------------------------------------------------------------
 #  This directory is the only one the web server may see. The
 #  application, its configuration and the database password live
@@ -47,12 +47,41 @@ Options -Indexes
     Require all denied
 </FilesMatch>
 
-# Do not advertise what is running.
+# Do not advertise what is running, and align defence-in-depth headers
+# with PHP's security_headers() for static responses too (setifempty
+# avoids duplicate headers on PHP responses that already emit them).
 <IfModule mod_headers.c>
     Header unset X-Powered-By
-    Header always set X-Content-Type-Options "nosniff"
-    Header always set X-Frame-Options "SAMEORIGIN"
-    Header always set Referrer-Policy "same-origin"
+    Header always setifempty X-Content-Type-Options "nosniff"
+    Header always setifempty X-Frame-Options "DENY"
+    Header always setifempty Referrer-Policy "strict-origin-when-cross-origin"
+    Header always setifempty Permissions-Policy "camera=(), microphone=(), geolocation=(), payment=(), usb=()"
+    Header always setifempty X-Permitted-Cross-Domain-Policies "none"
+</IfModule>
+
+# ─── Performance: Compression & Versioned Static Caching ────
+# PHP responses explicitly send Cache-Control: no-store; only
+# fingerprinted static assets (CSS/JS/fonts/images) are cached.
+<IfModule mod_deflate.c>
+    AddOutputFilterByType DEFLATE text/html text/plain text/css text/javascript application/javascript application/json image/svg+xml
+</IfModule>
+
+<IfModule mod_expires.c>
+    ExpiresActive On
+    ExpiresByType text/css "access plus 30 days"
+    ExpiresByType application/javascript "access plus 30 days"
+    ExpiresByType text/javascript "access plus 30 days"
+    ExpiresByType image/svg+xml "access plus 30 days"
+    ExpiresByType image/png "access plus 30 days"
+    ExpiresByType image/jpeg "access plus 30 days"
+    ExpiresByType image/webp "access plus 30 days"
+    ExpiresByType font/woff2 "access plus 1 year"
+</IfModule>
+
+<IfModule mod_headers.c>
+    <FilesMatch "\.(css|js|svg|png|jpe?g|webp|woff2)$">
+        Header set Cache-Control "public, max-age=2592000"
+    </FilesMatch>
 </IfModule>
 
 # ─── HTTPS ──────────────────────────────────────────────────

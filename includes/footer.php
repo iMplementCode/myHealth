@@ -51,6 +51,7 @@ $inlineData  = $inlineData  ?? [];
         'warningSeconds' => IDLE_WARNING_SECONDS,
         'pingUrl'        => url('session_ping.php'),
         'logoutUrl'      => url('logout.php'),
+        'csrfToken'      => csrf_token(),
     ], JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) ?></script>
     <script src="<?= e(asset('assets/js/idle.js')) ?>" defer></script>
 

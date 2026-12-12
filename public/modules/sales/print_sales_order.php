@@ -1,5 +1,6 @@
 <?php
 require_once __DIR__ . '/../bootstrap.php';
+\MyHealth\Core\Auth\AccessControl::requireCapability(\MyHealth\Core\Auth\AccessControl::CAP_CORPORATE_SALES);
 require_once __DIR__ . '/../../../includes/document_pdf.php';
 // ============================================================
 //  Print Sales Order (PDF) — myHealth Pharmacy & Hospital
