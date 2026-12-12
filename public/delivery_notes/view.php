@@ -19,6 +19,8 @@ require_once __DIR__ . '/../../includes/company.php';
 require_once __DIR__ . '/../../includes/workflow.php';
 require_tables('delivery_notes', 'delivery_note_items');
 
+use MyHealth\Core\Documents\ClinicalPdfRenderer;
+
 $id = input_int($_GET, 'id');
 if ($id === null) {
     flash('error', 'No delivery note specified.');
@@ -50,10 +52,12 @@ if (!$dn) {
     redirect('delivery_notes/index.php');
 }
 
+$pSql  = ClinicalPdfRenderer::productColumnsSql('p', 'uom');
 $items = db_all(
-    "SELECT dni.*, p.name AS product_name, p.sku
+    "SELECT dni.*, p.name AS product_name{$pSql['select']}
      FROM delivery_note_items dni
      JOIN products p ON p.product_id = dni.product_id
+     {$pSql['join']}
      WHERE dni.dn_id = :id
      ORDER BY p.name",
     [':id' => $id]
@@ -253,15 +257,14 @@ require __DIR__ . '/../../includes/header.php';
     <div class="table-wrap">
         <table class="data-table doc-items">
             <thead>
-                <tr><th>#</th><th>Item</th><th>SKU</th><th class="ta-right">Quantity</th><th>Notes</th></tr>
+                <tr><th style="width:4%;">#</th><th>Item / Description</th><th class="ta-right">Quantity</th><th>Remarks</th></tr>
             </thead>
             <tbody>
                 <?php foreach ($items as $n => $it): ?>
                     <tr>
                         <td class="cell-muted"><?= $n + 1 ?></td>
-                        <td><?= e($it['product_name']) ?></td>
-                        <td class="cell-muted"><?= e($it['sku'] ?: '—') ?></td>
-                        <td class="ta-right"><strong><?= e(num($it['quantity'], 2)) ?></strong></td>
+                        <td><strong><?= e(ClinicalPdfRenderer::formatProductLabel($it)) ?></strong></td>
+                        <td class="ta-right"><strong><?= e(ClinicalPdfRenderer::formatQty((float) $it['quantity'], $it['uom_abbr'] ?? null)) ?></strong></td>
                         <td class="cell-muted"><?= e($it['notes'] ?: '—') ?></td>
                     </tr>
                 <?php endforeach; ?>

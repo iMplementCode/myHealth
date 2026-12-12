@@ -41,10 +41,14 @@ if (!$pi) {
     redirect('proformas/index.php');
 }
 
+use MyHealth\Core\Documents\ClinicalPdfRenderer;
+
+$pSql  = ClinicalPdfRenderer::productColumnsSql('p', 'uom');
 $items = db_all(
-    "SELECT pii.*, p.name AS product_name, p.sku
+    "SELECT pii.*, p.name AS product_name{$pSql['select']}
      FROM proforma_invoice_items pii
      JOIN products p ON p.product_id = pii.product_id
+     {$pSql['join']}
      WHERE pii.pi_id = :id
      ORDER BY pii.pi_item_id",
     [':id' => $id]
@@ -89,11 +93,10 @@ $meta[] = ['Status', ucfirst($pi['status'])];
 $rows = [];
 foreach ($items as $it) {
     $rows[] = [
-        'name'       => $it['product_name'],
-        'sku'        => $it['sku'],
-        'qty'        => num($it['quantity'], 2),
+        'name'       => ClinicalPdfRenderer::formatProductLabel($it),
+        'qty'        => ClinicalPdfRenderer::formatQty((float) $it['quantity'], $it['uom_abbr'] ?? null),
         'unit_price' => money($it['unit_price'], $symbol),
-        'discount'   => (float) $it['discount'] > 0 ? '- ' . money($it['discount'], $symbol) : '—',
+        'discount'   => (float) $it['discount'] > 0.005 ? '- ' . money($it['discount'], $symbol) : '—',
         'subtotal'   => money($it['subtotal'], $symbol),
         // Carried from the quote. Absent on a database that has not
         // run migration 056, and on any line without a note.
@@ -111,6 +114,7 @@ stream_document_pdf([
     'title'          => 'PROFORMA INVOICE',
     'filename'       => pdf_document_filename('Proforma', $pi['pi_number']),
     'download'       => !empty($_GET['dl']),
+    'cancelled'      => ($pi['status'] ?? '') === 'cancelled',
     'meta'           => $meta,
     'customer_label' => 'Prepared for',
     'customer_name'  => $customerName,

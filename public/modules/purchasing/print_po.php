@@ -54,10 +54,14 @@ if (!$po) {
     redirect('modules/purchasing/manage_pos.php');
 }
 
+use MyHealth\Core\Documents\ClinicalPdfRenderer;
+
+$pSql  = ClinicalPdfRenderer::productColumnsSql('p', 'uom');
 $items = db_all(
-    "SELECT poi.*, p.name AS product_name, p.sku
+    "SELECT poi.*, p.name AS product_name{$pSql['select']}
        FROM purchase_order_items poi
        LEFT JOIN products p ON p.product_id = poi.product_id
+       {$pSql['join']}
       WHERE poi.po_id = :id
       ORDER BY poi.po_item_id",
     [':id' => $id]
@@ -94,21 +98,20 @@ foreach ($items as $n => $it) {
     $qty  = (float) $it['quantity_ordered'];
     $unit = (float) $it['unit_price'];
     $rows[] = [
-        'name'       => $it['product_name'] ?? 'Item',
-        'sku'        => $it['sku'] ?? '',
-        'qty'        => num($qty, 2),
+        'name'       => ClinicalPdfRenderer::formatProductLabel($it, 'Item'),
+        'qty'        => ClinicalPdfRenderer::formatQty($qty, $it['uom_abbr'] ?? null),
         'unit_price' => money($unit, $symbol),
-        'discount'   => money(0, $symbol),
+        'discount'   => '—',
         'subtotal'   => money($it['subtotal'] ?? ($qty * $unit), $symbol),
     ];
 }
 
-// Where the goods are to be sent belongs on the order the supplier
-// reads, not in a column nobody prints.
-$poNotes = trim((string) ($po['notes'] ?? ''));
+// Show delivery address prominently in the right-hand strip of the header block
+$deliverLines = [];
 if (!empty($po['delivery_address'])) {
-    $poNotes = trim("Deliver to: " . $po['delivery_address'] . "\n\n" . $poNotes);
+    $deliverLines = array_values(array_filter(array_map('trim', preg_split('/\r?\n/', (string) $po['delivery_address']))));
 }
+$poNotes = trim((string) ($po['notes'] ?? ''));
 
 $totals = [
     ['Subtotal', money($po['subtotal'], $symbol)],
@@ -116,17 +119,22 @@ $totals = [
 ];
 
 stream_document_pdf([
-    'title'          => 'PURCHASE ORDER',
-    'filename'       => pdf_document_filename('PurchaseOrder', $po['po_number']),
-    'download'       => !empty($_GET['dl']),
-    'meta'           => $meta,
-    'customer_label' => 'Order to',
-    'customer_name'  => $po['supplier_name'] ?: 'Supplier',
-    'customer_lines' => $supLines,
-    'items'          => $rows,
-    'totals'         => $totals,
-    'grand'          => ['Total', money($po['total_amount'], $symbol)],
-    'notes'          => $poNotes ?: null,
-    'terms'          => $po['terms'] ?? null,
-    'terms_label'    => 'Terms',
+    'title'           => 'PURCHASE ORDER',
+    'filename'        => pdf_document_filename('PurchaseOrder', $po['po_number']),
+    'download'        => !empty($_GET['dl']),
+    'cancelled'       => ($po['status'] ?? '') === 'cancelled',
+    'meta'            => $meta,
+    'customer_label'  => 'Order to',
+    'customer_name'   => $po['supplier_name'] ?: 'Supplier',
+    'customer_lines'  => $supLines,
+    'secondary_label' => $deliverLines ? 'Deliver To' : '',
+    'secondary_lines' => $deliverLines,
+    'items'           => $rows,
+    'totals'          => $totals,
+    'grand'           => ['Total', money($po['total_amount'], $symbol)],
+    'notes'           => $poNotes ?: null,
+    'terms'           => $po['terms'] ?? null,
+    'terms_label'     => 'Terms',
+    'signatures'      => ['Prepared By (Procurement / Pharmacy)', 'Approved By (Management)', 'Supplier Confirmation'],
+    'footer'          => 'Purchase Order ' . $po['po_number'] . ' · ' . APP_NAME,
 ]);

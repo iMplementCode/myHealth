@@ -16,6 +16,8 @@ require_once __DIR__ . '/../../includes/workflow.php';
 require_once __DIR__ . '/../../includes/company.php';
 require_tables('proforma_invoices', 'proforma_invoice_items');
 
+use MyHealth\Core\Documents\ClinicalPdfRenderer;
+
 $id = input_int($_GET, 'id');
 if ($id === null) {
     flash('error', 'No proforma specified.');
@@ -42,14 +44,24 @@ if (!$pi) {
     redirect('proformas/index.php');
 }
 
+$pSql  = ClinicalPdfRenderer::productColumnsSql('p', 'uom');
 $items = db_all(
-    "SELECT pii.*, p.name AS product_name, p.sku
+    "SELECT pii.*, p.name AS product_name{$pSql['select']}
      FROM proforma_invoice_items pii
      JOIN products p ON p.product_id = pii.product_id
+     {$pSql['join']}
      WHERE pii.pi_id = :id
      ORDER BY pii.pi_item_id",
     [':id' => $id]
 );
+
+$hasLineDiscount = false;
+foreach ($items as $it) {
+    if ((float) ($it['discount'] ?? 0) > 0.005) {
+        $hasLineDiscount = true;
+        break;
+    }
+}
 
 $company = db_one("SELECT * FROM company_settings WHERE id = 1") ?? [];
 $symbol  = $pi['currency_symbol'] ?: 'KES';
@@ -96,39 +108,48 @@ require __DIR__ . '/../../includes/header.php';
         </div>
     </div>
 
-    <div class="doc-billto">
-        <span class="doc-label">Prepared for</span>
-        <div class="doc-customer"><?= e($customerName) ?></div>
-        <?php if ($customerContact !== ''): ?>
-            <div class="doc-line">Attn: <?= e($customerContact) ?></div>
-        <?php endif; ?>
-        <?php if (!empty($pi['customer_location'])): ?><div class="doc-line"><?= e($pi['customer_location']) ?></div><?php endif; ?>
-        <?php if (!empty($pi['customer_email'])): ?><div class="doc-line"><?= e($pi['customer_email']) ?></div><?php endif; ?>
-        <?php if (!empty($pi['customer_phone'])): ?><div class="doc-line"><?= e($pi['customer_phone']) ?></div><?php endif; ?>
-        <?php if (!empty($pi['tax_pin'])): ?><div class="doc-line">PIN: <?= e($pi['tax_pin']) ?></div><?php endif; ?>
+    <div class="doc-party-grid">
+        <div class="doc-billto">
+            <span class="doc-label">Prepared for</span>
+            <div class="doc-customer"><?= e($customerName) ?></div>
+            <?php if ($customerContact !== ''): ?>
+                <div class="doc-line">Attn: <?= e($customerContact) ?></div>
+            <?php endif; ?>
+            <?php if (!empty($pi['customer_location'])): ?><div class="doc-line"><?= e($pi['customer_location']) ?></div><?php endif; ?>
+            <?php if (!empty($pi['customer_email'])): ?><div class="doc-line"><?= e($pi['customer_email']) ?></div><?php endif; ?>
+            <?php if (!empty($pi['customer_phone'])): ?><div class="doc-line"><?= e($pi['customer_phone']) ?></div><?php endif; ?>
+            <?php if (!empty($pi['tax_pin'])): ?><div class="doc-line">PIN: <?= e($pi['tax_pin']) ?></div><?php endif; ?>
+        </div>
     </div>
 
     <div class="table-wrap">
         <table class="data-table doc-items">
             <thead>
                 <tr>
-                    <th>#</th><th>Item</th><th>SKU</th>
+                    <th style="width:4%;">#</th>
+                    <th>Item / Description</th>
                     <th class="ta-right">Qty</th>
                     <th class="ta-right">Unit Price</th>
-                    <th class="ta-right">Discount</th>
-                    <th class="ta-right">Subtotal</th>
+                    <?php if ($hasLineDiscount): ?><th class="ta-right">Discount</th><?php endif; ?>
+                    <th class="ta-right">Amount</th>
                 </tr>
             </thead>
             <tbody>
                 <?php foreach ($items as $n => $it): ?>
                     <tr>
                         <td class="cell-muted"><?= $n + 1 ?></td>
-                        <td><?= e($it['product_name']) ?></td>
-                        <td class="cell-muted"><?= e($it['sku'] ?: '—') ?></td>
-                        <td class="ta-right"><?= e(num($it['quantity'], 2)) ?></td>
+                        <td>
+                            <strong><?= e(ClinicalPdfRenderer::formatProductLabel($it)) ?></strong>
+                            <?php if (trim((string) ($it['note'] ?? '')) !== ''): ?>
+                                <div class="cell-sub"><?= nl2br(e($it['note'])) ?></div>
+                            <?php endif; ?>
+                        </td>
+                        <td class="ta-right"><?= e(ClinicalPdfRenderer::formatQty((float) $it['quantity'], $it['uom_abbr'] ?? null)) ?></td>
                         <td class="ta-right"><?= e(money($it['unit_price'], $symbol)) ?></td>
-                        <td class="ta-right"><?= e(money($it['discount'], $symbol)) ?></td>
-                        <td class="ta-right"><?= e(money($it['subtotal'], $symbol)) ?></td>
+                        <?php if ($hasLineDiscount): ?>
+                            <td class="ta-right"><?= (float) $it['discount'] > 0.005 ? '- ' . e(money($it['discount'], $symbol)) : '—' ?></td>
+                        <?php endif; ?>
+                        <td class="ta-right"><strong><?= e(money($it['subtotal'], $symbol)) ?></strong></td>
                     </tr>
                 <?php endforeach; ?>
             </tbody>
@@ -138,10 +159,17 @@ require __DIR__ . '/../../includes/header.php';
     <div class="doc-totals">
         <table>
             <tr><td>Subtotal</td><td><?= e(money($pi['subtotal'], $symbol)) ?></td></tr>
-            <tr><td>Discount</td><td>- <?= e(money($pi['discount_amount'], $symbol)) ?></td></tr>
-            <tr><td>Tax</td><td><?= e(money($pi['tax_amount'], $symbol)) ?></td></tr>
+            <?php if ((float) $pi['discount_amount'] > 0.005): ?>
+                <tr><td>Discount</td><td>- <?= e(money($pi['discount_amount'], $symbol)) ?></td></tr>
+            <?php endif; ?>
+            <?php if ((float) $pi['tax_amount'] > 0.005): ?>
+                <tr><td>Tax</td><td><?= e(money($pi['tax_amount'], $symbol)) ?></td></tr>
+            <?php endif; ?>
             <tr class="doc-grand"><td>Total</td><td><?= e(money($pi['total_amount'], $symbol)) ?></td></tr>
         </table>
+        <?php if (!empty($pi['tax_note'])): ?>
+            <p class="doc-tax-note"><?= nl2br(e($pi['tax_note'])) ?></p>
+        <?php endif; ?>
     </div>
 
     <?php if ($pi['notes'] || $pi['terms']): ?>

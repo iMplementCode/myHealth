@@ -16,19 +16,24 @@ require_once __DIR__ . '/../../includes/company.php';
 require_once __DIR__ . '/../../includes/workflow.php';
 require_tables('invoices', 'invoice_items');
 
+use MyHealth\Core\Documents\ClinicalPdfRenderer;
+
 $id = input_int($_GET, 'id');
 if ($id === null) {
     flash('error', 'No invoice specified.');
     redirect('invoices/index.php');
 }
 
+$hasPatient = column_exists('invoices', 'patient_id') && table_exists('patients');
 $inv = db_one(
     "SELECT i.*, pi.pi_number, so.order_number, cur.code AS currency_code, cur.symbol AS currency_symbol,
             c.company_name, c.first_name, c.last_name, c.location AS customer_location,
             c.email AS customer_email, c.phone AS customer_phone, c.tax_pin,
+            " . ($hasPatient ? "pt.patient_number, pt.sha_number, TRIM(CONCAT(pt.first_name, ' ', pt.last_name)) AS patient_name," : "NULL AS patient_number, NULL AS sha_number, NULL AS patient_name,") . "
             TRIM(CONCAT(u.first_name, ' ', u.last_name)) AS issued_by_name
      FROM invoices i
      LEFT JOIN customers c ON c.customer_id = i.customer_id
+     " . ($hasPatient ? "LEFT JOIN patients pt ON pt.patient_id = i.patient_id" : "") . "
      LEFT JOIN proforma_invoices pi ON pi.pi_id = i.pi_id
      LEFT JOIN sales_orders so ON so.sales_order_id = i.sales_order_id
      LEFT JOIN currencies cur ON cur.currency_id = i.currency_id
@@ -41,14 +46,25 @@ if (!$inv) {
     redirect('invoices/index.php');
 }
 
+$pSql  = ClinicalPdfRenderer::productColumnsSql('p', 'uom');
 $items = db_all(
-    "SELECT ii.*, p.name AS product_name, p.sku
+    "SELECT ii.*, p.name AS product_name{$pSql['select']}
      FROM invoice_items ii
      JOIN products p ON p.product_id = ii.product_id
+     {$pSql['join']}
      WHERE ii.invoice_id = :id
      ORDER BY ii.invoice_item_id",
     [':id' => $id]
 );
+
+$hasLineDiscount = false;
+foreach ($items as $it) {
+    if ((float) ($it['discount'] ?? 0) > 0.005) {
+        $hasLineDiscount = true;
+        break;
+    }
+}
+$hasPatientRef = !empty($inv['patient_name']) || !empty($inv['sha_number']) || !empty($inv['prescriber']) || !empty($inv['prescription_ref']);
 
 $company = db_one("SELECT * FROM company_settings WHERE id = 1") ?? [];
 $symbol  = $inv['currency_symbol'] ?: 'KES';
@@ -192,39 +208,59 @@ require __DIR__ . '/../../includes/header.php';
         </div>
     </div>
 
-    <div class="doc-billto">
-        <span class="doc-label">Billed to</span>
-        <div class="doc-customer"><?= e($customerName) ?></div>
-        <?php if ($customerContact !== ''): ?>
-            <div class="doc-line">Attn: <?= e($customerContact) ?></div>
+    <div class="doc-party-grid<?= $hasPatientRef ? ' doc-party-grid--split' : '' ?>">
+        <div class="doc-billto">
+            <span class="doc-label">Billed to</span>
+            <div class="doc-customer"><?= e($customerName) ?></div>
+            <?php if ($customerContact !== ''): ?>
+                <div class="doc-line">Attn: <?= e($customerContact) ?></div>
+            <?php endif; ?>
+            <?php if (!empty($inv['customer_location'])): ?><div class="doc-line"><?= e($inv['customer_location']) ?></div><?php endif; ?>
+            <?php if (!empty($inv['customer_email'])): ?><div class="doc-line"><?= e($inv['customer_email']) ?></div><?php endif; ?>
+            <?php if (!empty($inv['customer_phone'])): ?><div class="doc-line"><?= e($inv['customer_phone']) ?></div><?php endif; ?>
+            <?php if (!empty($inv['tax_pin'])): ?><div class="doc-line">PIN: <?= e($inv['tax_pin']) ?></div><?php endif; ?>
+        </div>
+        <?php if ($hasPatientRef): ?>
+            <div class="doc-billto doc-billto--secondary">
+                <span class="doc-label">Patient &amp; Clinical Ref</span>
+                <?php if (!empty($inv['patient_name'])): ?>
+                    <div class="doc-customer"><?= e($inv['patient_name']) ?><?php if (!empty($inv['patient_number'])): ?> <span class="cell-muted">(<?= e($inv['patient_number']) ?>)</span><?php endif; ?></div>
+                <?php endif; ?>
+                <?php if (!empty($inv['sha_number'])): ?><div class="doc-line">SHA No: <?= e($inv['sha_number']) ?></div><?php endif; ?>
+                <?php if (!empty($inv['prescriber'])): ?><div class="doc-line">Prescriber: <?= e($inv['prescriber']) ?></div><?php endif; ?>
+                <?php if (!empty($inv['prescription_ref'])): ?><div class="doc-line">Rx Ref: <?= e($inv['prescription_ref']) ?></div><?php endif; ?>
+            </div>
         <?php endif; ?>
-        <?php if (!empty($inv['customer_location'])): ?><div class="doc-line"><?= e($inv['customer_location']) ?></div><?php endif; ?>
-        <?php if (!empty($inv['customer_email'])): ?><div class="doc-line"><?= e($inv['customer_email']) ?></div><?php endif; ?>
-        <?php if (!empty($inv['customer_phone'])): ?><div class="doc-line"><?= e($inv['customer_phone']) ?></div><?php endif; ?>
-        <?php if (!empty($inv['tax_pin'])): ?><div class="doc-line">PIN: <?= e($inv['tax_pin']) ?></div><?php endif; ?>
     </div>
 
     <div class="table-wrap">
         <table class="data-table doc-items">
             <thead>
                 <tr>
-                    <th>#</th><th>Item</th><th>SKU</th>
+                    <th style="width:4%;">#</th>
+                    <th>Item / Description</th>
                     <th class="ta-right">Qty</th>
                     <th class="ta-right">Unit Price</th>
-                    <th class="ta-right">Discount</th>
-                    <th class="ta-right">Subtotal</th>
+                    <?php if ($hasLineDiscount): ?><th class="ta-right">Discount</th><?php endif; ?>
+                    <th class="ta-right">Amount</th>
                 </tr>
             </thead>
             <tbody>
                 <?php foreach ($items as $n => $it): ?>
                     <tr>
                         <td class="cell-muted"><?= $n + 1 ?></td>
-                        <td><?= e($it['product_name']) ?></td>
-                        <td class="cell-muted"><?= e($it['sku'] ?: '—') ?></td>
-                        <td class="ta-right"><?= e(num($it['quantity'], 2)) ?></td>
+                        <td>
+                            <strong><?= e(ClinicalPdfRenderer::formatProductLabel($it)) ?></strong>
+                            <?php if (trim((string) ($it['note'] ?? '')) !== ''): ?>
+                                <div class="cell-sub"><?= nl2br(e($it['note'])) ?></div>
+                            <?php endif; ?>
+                        </td>
+                        <td class="ta-right"><?= e(ClinicalPdfRenderer::formatQty((float) $it['quantity'], $it['uom_abbr'] ?? null)) ?></td>
                         <td class="ta-right"><?= e(money($it['unit_price'], $symbol)) ?></td>
-                        <td class="ta-right"><?= e(money($it['discount'], $symbol)) ?></td>
-                        <td class="ta-right"><?= e(money($it['subtotal'], $symbol)) ?></td>
+                        <?php if ($hasLineDiscount): ?>
+                            <td class="ta-right"><?= (float) $it['discount'] > 0.005 ? '- ' . e(money($it['discount'], $symbol)) : '—' ?></td>
+                        <?php endif; ?>
+                        <td class="ta-right"><strong><?= e(money($it['subtotal'], $symbol)) ?></strong></td>
                     </tr>
                 <?php endforeach; ?>
             </tbody>

@@ -76,15 +76,17 @@ if ($cn['approved_by_name']) {
     $meta[] = ['Approved by', $cn['approved_by_name']];
 }
 
+use MyHealth\Core\Documents\ClinicalPdfRenderer;
+
 $rows = [];
 foreach ($items as $it) {
+    $disc = (float) ($it['discount'] ?? 0);
     $rows[] = [
-        'name'       => $it['product_name'],
-        'sku'        => $it['sku'],
-        'qty'        => num($it['quantity'], 2),
-        'unit_price' => num($it['unit_price'], 2),
-        'discount'   => num($it['discount'], 2),
-        'subtotal'   => num($it['subtotal'], 2),
+        'name'       => ClinicalPdfRenderer::formatProductLabel($it),
+        'qty'        => ClinicalPdfRenderer::formatQty((float) $it['quantity'], $it['uom_abbr'] ?? null),
+        'unit_price' => money($it['unit_price'], $symbol),
+        'discount'   => $disc > 0.005 ? '- ' . money($disc, $symbol) : '—',
+        'subtotal'   => money($it['subtotal'], $symbol),
     ];
 }
 
