@@ -330,6 +330,7 @@ require __DIR__ . '/../../includes/header.php';
     <form method="POST" action="<?= e(url('patients/index.php')) ?>" id="quickPatientForm">
         <?= csrf_field() ?>
         <input type="hidden" name="_action" value="create">
+        <div data-qp-error class="alert alert--error" hidden style="margin-bottom:12px;"></div>
         <div class="form-grid-2">
             <div class="form-group">
                 <label class="form-label">First Name <span class="req">*</span></label>
@@ -347,7 +348,39 @@ require __DIR__ . '/../../includes/header.php';
             </div>
             <div class="form-group">
                 <label class="form-label">Date of Birth</label>
-                <input type="date" name="date_of_birth" class="form-control">
+                <input type="date" name="date_of_birth" class="form-control" max="<?= e(date('Y-m-d')) ?>">
+            </div>
+        </div>
+        <div class="form-grid-2">
+            <div class="form-group">
+                <label class="form-label">National ID</label>
+                <input type="text" name="national_id" class="form-control" maxlength="30" placeholder="Unique ID">
+            </div>
+            <div class="form-group">
+                <label class="form-label">SHA Number</label>
+                <input type="text" name="sha_number" class="form-control" maxlength="40" placeholder="Unique SHA">
+            </div>
+        </div>
+        <div class="form-group" style="padding:10px 12px; border:1px solid var(--border); border-radius:var(--radius-sm); background:var(--panel2);">
+            <label class="checkbox" style="font-size:13px; font-weight:600;">
+                <input type="checkbox" name="is_dependent" value="1" data-qp-dep>
+                <span>Child (&lt; 18) registered by Parent / Guardian</span>
+            </label>
+            <div data-qp-guardian hidden style="margin-top:10px;">
+                <div class="form-grid-2">
+                    <div class="form-group">
+                        <label class="form-label">Relationship <span class="req">*</span></label>
+                        <select name="guardian_relationship" class="form-control">
+                            <option value="">&mdash; Select &mdash;</option>
+                            <option value="parent">Parent</option>
+                            <option value="guardian">Legal Guardian</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label">Parent / Guardian Name <span class="req">*</span></label>
+                        <input type="text" name="guardian_name" class="form-control" maxlength="160">
+                    </div>
+                </div>
             </div>
         </div>
         <div class="form-group">
@@ -726,17 +759,35 @@ require __DIR__ . '/../../includes/header.php';
         }, 180);
     });
 
-    /* ── Quick register patient modal submit ──────────────── */
+    /* ── Quick register patient modal toggle & submit ─────── */
+    document.addEventListener('change', function (e) {
+        var dep = e.target.closest('[data-qp-dep]');
+        if (!dep) return;
+        var qf = dep.closest('form');
+        var box = qf && qf.querySelector('[data-qp-guardian]');
+        if (box) box.hidden = !dep.checked;
+        var dob = qf && qf.querySelector('[name="date_of_birth"]');
+        var rel = qf && qf.querySelector('[name="guardian_relationship"]');
+        var gn  = qf && qf.querySelector('[name="guardian_name"]');
+        if (dob) dob.required = dep.checked;
+        if (rel) rel.required = dep.checked;
+        if (gn)  gn.required  = dep.checked;
+    });
+
     document.addEventListener('submit', function (e) {
         var qf = e.target;
         if (!qf || qf.id !== 'quickPatientForm') return;
         e.preventDefault();
+        var errBox = qf.querySelector('[data-qp-error]');
+        if (errBox) { errBox.hidden = true; errBox.textContent = ''; }
         var fd = new FormData(qf);
         fetch(qf.action, { method: 'POST', body: fd, headers: { 'Accept': 'application/json' } })
             .then(function (r) { return r.json(); })
             .then(function (data) {
                 if (!data.success) {
-                    alertBox('error', data.message || 'Could not register patient.');
+                    var msg = data.message || 'Could not register patient.';
+                    if (errBox) { errBox.textContent = msg; errBox.hidden = false; }
+                    alertBox('error', msg);
                     return;
                 }
                 choosePatient({
@@ -750,7 +801,10 @@ require __DIR__ . '/../../includes/header.php';
                 if (closeBtn) closeBtn.click();
                 alertBox('success', data.message);
             })
-            .catch(function () { alertBox('error', 'Could not register patient.'); });
+            .catch(function () {
+                if (errBox) { errBox.textContent = 'Could not register patient.'; errBox.hidden = false; }
+                alertBox('error', 'Could not register patient.');
+            });
     });
 
     /* ── Preload Rx / Patient if arrived via query string ─── */

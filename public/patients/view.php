@@ -44,6 +44,11 @@ $fullName = patient_name($patient);
 $age      = patient_age($patient['date_of_birth']);
 $latestV  = patient_latest_vitals($id);
 $vFlags   = $latestV ? vitals_flags($latestV) : [];
+$isDep    = !empty($patient['is_dependent']);
+$guardian = ($isDep && !empty($patient['guardian_patient_id']))
+    ? patient_get((int) $patient['guardian_patient_id'])
+    : null;
+$dependents = !$isDep ? patient_dependents($id) : [];
 
 $visits = table_exists('visits')
     ? db_all(
@@ -165,6 +170,11 @@ require __DIR__ . '/../../includes/header.php';
             <div class="u-flex u-gap" style="align-items:center; flex-wrap:wrap;">
                 <h2 style="font-size:19px; font-weight:800;"><?= e($fullName) ?></h2>
                 <span class="badge badge--info"><?= e($patient['patient_number']) ?></span>
+                <?php if ($isDep): ?>
+                    <span class="badge badge--warn">
+                        Child Dependant (<?= e(PATIENT_GUARDIAN_RELATIONSHIPS[$patient['guardian_relationship'] ?? ''] ?? 'Guardian') ?>)
+                    </span>
+                <?php endif; ?>
                 <?php if (!empty($patient['blood_group'])): ?>
                     <span class="badge badge--blood">Blood <?= e($patient['blood_group']) ?></span>
                 <?php endif; ?>
@@ -173,9 +183,21 @@ require __DIR__ . '/../../includes/header.php';
                 <?php if ($age): ?><span>Age: <strong><?= e($age) ?></strong> (<?= e(fmt_date($patient['date_of_birth'])) ?>)</span><?php endif; ?>
                 <?php if (!empty($patient['sex'])): ?><span>Sex: <strong><?= e(PATIENT_SEXES[$patient['sex']] ?? $patient['sex']) ?></strong></span><?php endif; ?>
                 <?php if (!empty($patient['phone'])): ?><span>Phone: <strong><?= e($patient['phone']) ?></strong></span><?php endif; ?>
-                <?php if (!empty($patient['sha_number'])): ?><span>SHA: <strong><?= e($patient['sha_number']) ?></strong></span><?php endif; ?>
-                <?php if (!empty($patient['national_id'])): ?><span>ID: <?= e($patient['national_id']) ?></span><?php endif; ?>
-                <?php if (!empty($patient['next_of_kin_name'])): ?>
+                <?php if (!empty($patient['sha_number'])): ?><span><?= $isDep ? 'Guardian SHA' : 'SHA' ?>: <strong><?= e($patient['sha_number']) ?></strong></span><?php endif; ?>
+                <?php if (!empty($patient['national_id'])): ?><span><?= $isDep ? 'Guardian ID' : 'ID' ?>: <?= e($patient['national_id']) ?></span><?php endif; ?>
+                <?php if ($isDep): ?>
+                    <span>
+                        <?= e(PATIENT_GUARDIAN_RELATIONSHIPS[$patient['guardian_relationship'] ?? ''] ?? 'Parent / Guardian') ?>:
+                        <?php if ($guardian): ?>
+                            <a href="<?= e(url('patients/view.php?id=' . (int) $guardian['patient_id'])) ?>" style="font-weight:700;">
+                                <?= e(patient_name($guardian)) ?> (<?= e($guardian['patient_number']) ?>)
+                            </a>
+                        <?php else: ?>
+                            <strong><?= e($patient['guardian_name'] ?: '—') ?></strong>
+                        <?php endif; ?>
+                        <?= !empty($patient['guardian_phone']) ? ' (' . e($patient['guardian_phone']) . ')' : '' ?>
+                    </span>
+                <?php elseif (!empty($patient['next_of_kin_name'])): ?>
                     <span>Next of kin: <?= e($patient['next_of_kin_name']) ?><?= $patient['next_of_kin_phone'] ? ' (' . e($patient['next_of_kin_phone']) . ')' : '' ?></span>
                 <?php endif; ?>
             </div>
@@ -203,8 +225,38 @@ require __DIR__ . '/../../includes/header.php';
         <a class="btn btn-ghost btn-sm" href="<?= e(url('appointments/index.php?new=1&patient_id=' . $id)) ?>">
             <?= icon('calendar') ?> Book Apt
         </a>
+        <?php if (!$isDep && patient_guardian_columns_ready()): ?>
+            <a class="btn btn-ghost btn-sm" href="<?= e(url('patients/index.php?new=1&guardian_id=' . $id)) ?>">
+                <?= icon('plus') ?> Register Child
+            </a>
+        <?php endif; ?>
     </div>
 </section>
+
+<?php if ($dependents): ?>
+<section class="panel">
+    <div class="panel-head">
+        <h2 class="panel-title"><?= icon('users') ?> Registered Child Dependants (<?= count($dependents) ?>)</h2>
+        <a class="panel-link" href="<?= e(url('patients/index.php?new=1&guardian_id=' . $id)) ?>">+ Register Child</a>
+    </div>
+    <ul class="feed">
+        <?php foreach ($dependents as $ch): ?>
+            <li class="feed-item">
+                <div class="feed-main">
+                    <a class="feed-title" href="<?= e(url('patients/view.php?id=' . (int) $ch['patient_id'])) ?>">
+                        <?= e(patient_name($ch)) ?> &middot; <?= e($ch['patient_number']) ?>
+                    </a>
+                    <span class="feed-sub">
+                        <?= e(patient_age($ch['date_of_birth']) ?? 'DOB not set') ?>
+                        <?= !empty($ch['sha_number']) ? ' · SHA ' . e($ch['sha_number']) : '' ?>
+                    </span>
+                </div>
+                <span class="badge badge--info"><?= e(PATIENT_GUARDIAN_RELATIONSHIPS[$ch['guardian_relationship'] ?? ''] ?? 'Dependant') ?></span>
+            </li>
+        <?php endforeach; ?>
+    </ul>
+</section>
+<?php endif; ?>
 
 <!-- Allergies & Chronic Conditions -->
 <?php if (!empty($patient['allergies'])): ?>
