@@ -116,8 +116,31 @@ html[data-theme="dark"] .cell-danger { color: #f87171; }
     background: var(--panel3); border: 1px solid var(--border);
     color: var(--ink-soft); font-size: 11.5px; font-weight: 600;
     padding: 5px 10px; border-radius: var(--radius-sm);
+    cursor: pointer;
 }
 .affix-btn:hover { color: var(--ink); }
+
+/* Label row with inline generator/helper actions (e.g. From name / From email / Generate) */
+.field-head {
+    display: flex; align-items: center; justify-content: space-between;
+    gap: 8px; flex-wrap: wrap;
+}
+.field-head .form-label { margin-bottom: 0; }
+.field-actions { display: inline-flex; align-items: center; gap: 5px; flex-wrap: wrap; }
+.field-action-btn {
+    appearance: none;
+    background: var(--panel2);
+    border: 1px solid var(--border);
+    color: var(--primary);
+    font-size: 11px; font-weight: 600; line-height: 1.2;
+    padding: 3px 8px; border-radius: var(--radius-sm);
+    cursor: pointer; transition: var(--transition);
+}
+.field-action-btn:hover {
+    background: var(--primary-dim);
+    border-color: var(--primary);
+}
+.field-action-btn:disabled { opacity: 0.55; cursor: wait; }
 
 .input-group { display: flex; align-items: stretch; }
 .input-prefix { display: inline-flex; align-items: center; padding: 0 12px; background: var(--panel3); border: 1px solid var(--border); border-right: none; border-radius: var(--radius) 0 0 var(--radius); color: var(--ink-soft); font-size: 12.5px; }

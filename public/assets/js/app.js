@@ -175,15 +175,22 @@
     }
 
     /* ── Password show / hide ────────────────────────────── */
+    /* ── Password visibility toggles (delegated for modals too) */
     function initPasswordToggles() {
-        document.querySelectorAll('[data-toggle-password]').forEach((btn) => {
-            btn.addEventListener('click', () => {
-                const field = document.getElementById(btn.getAttribute('data-toggle-password'));
-                if (!field) return;
-                const show = field.type === 'password';
-                field.type = show ? 'text' : 'password';
-                btn.textContent = show ? 'Hide' : 'Show';
-            });
+        document.addEventListener('click', (e) => {
+            const btn = e.target.closest('[data-toggle-password]');
+            if (!btn) return;
+            const target = btn.getAttribute('data-toggle-password');
+            if (!target) return;
+            const form = btn.closest('form');
+            const field = (form && form.querySelector('[name="' + CSS.escape(target) + '"], #' + CSS.escape(target)))
+                || document.getElementById(target);
+            if (!field) return;
+            const show = field.type === 'password';
+            field.type = show ? 'text' : 'password';
+            btn.textContent = show ? 'Hide' : 'Show';
+            btn.setAttribute('aria-label', show ? 'Hide password' : 'Show password');
+            btn.setAttribute('aria-pressed', show ? 'true' : 'false');
         });
     }
 
