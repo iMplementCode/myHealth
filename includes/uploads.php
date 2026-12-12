@@ -247,17 +247,42 @@ function upload_dir_problem(string $dir): ?string
     $dir    = rtrim($dir, '/\\') . '/';
     $parent = dirname(rtrim($dir, '/\\'));
 
+    $me = function_exists('posix_geteuid') && function_exists('posix_getpwuid')
+        ? (@posix_getpwuid(posix_geteuid())['name'] ?? 'the web server') : 'the web server';
+
+    $ownerOf = static function (string $path): ?string {
+        if (!function_exists('posix_getpwuid')) {
+            return null;
+        }
+        $st = @stat($path);
+        if (!$st) {
+            return null;
+        }
+        return (string) (@posix_getpwuid($st['uid'])['name'] ?? $st['uid']);
+    };
+
+    $fixHint = static function (string $path) use ($me, $ownerOf): string {
+        $owner = $ownerOf($path);
+        $clean = rtrim($path, '/\\');
+        if ($owner !== null && $owner !== $me && $me !== 'the web server') {
+            return "It is owned by $owner, while the web server runs as $me (so chmod 775 alone will not grant write access). "
+                 . "Run: setfacl -R -m u:$me:rwx $clean && setfacl -R -d -m u:$me:rwx $clean  "
+                 . "(or: sudo chown -R $me:$me $clean)";
+        }
+        return "Run: chmod 775 $clean";
+    };
+
     if (!is_dir($dir)) {
         if (!is_dir($parent)) {
             return "The uploads folder is missing entirely ($parent). "
-                 . "Create it and give the web server permission to write to it.";
+                 . "Create it and give the web server ($me) permission to write to it.";
         }
         if (!is_writable($parent)) {
-            return "The web server cannot create $dir because it cannot write to $parent. "
-                 . "Run: chmod 775 " . $parent;
+            return "The web server ($me) cannot create $dir because it cannot write to $parent. "
+                 . $fixHint($parent);
         }
         if (!@mkdir($dir, 0775, true) && !is_dir($dir)) {
-            return "Could not create $dir. Check the permissions on $parent.";
+            return "Could not create $dir. " . $fixHint($parent);
         }
     }
 
@@ -268,14 +293,7 @@ function upload_dir_problem(string $dir): ?string
     }
 
     if (!is_writable($dir)) {
-        $owner = function_exists('posix_getpwuid') && ($st = @stat($dir))
-            ? (@posix_getpwuid($st['uid'])['name'] ?? $st['uid']) : null;
-        $me = function_exists('posix_geteuid') && function_exists('posix_getpwuid')
-            ? (@posix_getpwuid(posix_geteuid())['name'] ?? 'the web server') : 'the web server';
-
-        return "The folder $dir is not writable by $me"
-             . ($owner !== null ? " — it belongs to $owner" : '')
-             . ". Run: chmod 775 " . rtrim($dir, '/') . ($owner !== null ? "  (or chown it to $me)" : '');
+        return "The folder $dir is not writable by $me. " . $fixHint($dir);
     }
 
     // A full disk fails the same way and needs saying differently.
