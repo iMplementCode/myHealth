@@ -911,8 +911,9 @@ html[data-theme="dark"] .lock-note { color: #6ee7b7; }
     background: var(--panel);
     border: 1px solid var(--border);
     border-radius: var(--radius-lg);
-    max-width: 420px; width: 100%;
+    max-width: 440px; width: 100%;
     box-shadow: var(--shadow);
+    overflow: hidden;
     transform: scale(0.96); transition: var(--transition);
 }
 .modal-overlay.is-open .modal { transform: scale(1); }
@@ -923,10 +924,24 @@ html[data-theme="dark"] .lock-note { color: #6ee7b7; }
 .modal-x { background: none; border: none; color: var(--ink-soft); font-size: 22px; line-height: 1; padding: 0 4px; }
 .modal-x:hover { color: var(--ink); }
 .modal-body { padding: 24px; max-height: 72vh; overflow-y: auto; }
-.modal-title { font-size: 16px; font-weight: 700; margin-bottom: 0; }
+.modal-title { font-size: 16px; font-weight: 700; margin: 0; }
 .modal-body .modal-title { margin-bottom: 8px; }
-.modal-text { color: var(--ink-soft); font-size: 13.5px; }
-.modal-actions { display: flex; justify-content: flex-end; gap: 10px; padding: 16px 24px 0; border-top: 1px solid var(--border); margin: 16px -24px 0; padding-bottom: 0; }
+.modal-text { color: var(--ink-soft); font-size: 13.5px; line-height: 1.55; margin: 0; }
+/* Footer bar for standalone confirm dialogs (.modal > .modal-actions) */
+.modal-actions {
+    display: flex; align-items: center; justify-content: flex-end; flex-wrap: wrap;
+    gap: 10px;
+    padding: 14px 24px;
+    margin: 0;
+    border-top: 1px solid var(--border);
+    background: var(--panel2);
+}
+/* Action row inside scrollable form modals (.modal-body form > .modal-actions) */
+.modal-body .modal-actions {
+    margin: 18px 0 0;
+    padding: 16px 0 0;
+    background: transparent;
+}
 .modal-body .form-actions { border-top: 1px solid var(--border); padding-top: 14px; }
 
 /* ─── Document builder (quote / order modals) ───────────── */
