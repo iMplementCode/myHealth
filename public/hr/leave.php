@@ -262,13 +262,7 @@ $baseQuery = array_filter([
                     <?php /*  An administrator can do either step, so both
                               buttons appear. Unlabelled, that is a choice
                               between two things that look identical.     */ ?>
-                    <p class="form-hint">
-                        <strong>Approve for the department</strong> passes it on for a second,
-                        separate decision — which is the point of two steps.
-                        <strong>Approve</strong> grants it outright, recording that there was no
-                        departmental step. Use that where the shop is too small to have two
-                        approvers.
-                    </p>
+                    <p class="form-hint">Approve for the department passes it on for a second, separate decision — which is the point of two steps.</p>
                 <?php endif; ?>
                 <div class="form-actions" style="justify-content:flex-start">
                     <?php if ($canDept): ?>

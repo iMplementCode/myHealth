@@ -466,11 +466,7 @@ $baseQuery = array_filter(['q' => $search, 'status' => $status], fn($v) => $v !=
                 <option value="VAT will be charged at the prevailing rate on invoicing.">
                 <option value="Zero-rated for VAT.">
             </datalist>
-            <p class="form-hint">
-                Says in words what the figures do about tax. Leave it blank and
-                nothing is printed; when no tax is charged the tax row is left
-                off the document entirely.
-            </p>
+            <p class="form-hint">Says in words what the figures do about tax.</p>
         </div>
 
         <div class="db-totals">

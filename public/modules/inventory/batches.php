@@ -291,12 +291,6 @@ if ($batchId) {
                 <input type="hidden" name="_action" value="write_off">
                 <input type="hidden" name="batch_id" value="<?= (int) $batch['batch_id'] ?>">
 
-                <p class="hint">
-                    For stock that has physically left the shelf and cannot be sold.
-                    This is not a stock count: it records that <em>this</em> batch was
-                    destroyed, on this date, for this reason.
-                </p>
-
                 <div class="form-grid-2">
                     <div class="form-group">
                         <label class="form-label" for="quantity">

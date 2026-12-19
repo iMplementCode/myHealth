@@ -225,10 +225,7 @@ require __DIR__ . '/../../includes/header.php';
                     </option>
                 <?php endforeach; ?>
             </select>
-            <p class="form-hint">
-                Leave raised in this department goes to them first. They need a login to
-                act on it; without one it falls through to an administrator.
-            </p>
+            <p class="form-hint">Leave raised in this department goes to them first.</p>
         </div>
 
         <div class="form-group">

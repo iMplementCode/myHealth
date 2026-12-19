@@ -12,7 +12,6 @@ require_role(ROLE_MANAGER);
 //  myHealth Pharmacy & Hospital | Secure PDO + PostgreSQL
 // ============================================================
 
-
 // ─── CONFIGURATION ───────────────────────────────────────────
 //  These were `__DIR__ . '/assets/img/'` and `'/assets/img/'`.
 //
@@ -418,11 +417,6 @@ require __DIR__ . '/../../../includes/header.php';
                 <h2 class="panel-title">How customers pay you</h2>
             </div>
             <div class="u-pad">
-                <p class="hint">
-                    Printed on invoices, proformas and quotes &mdash; the documents that ask
-                    for money. An invoice that does not say where to send it gets answered
-                    with a phone call, and the paybill arrives by WhatsApp with a digit missing.
-                </p>
 
                 <div class="form-grid-2">
                     <div class="form-group">
@@ -448,10 +442,7 @@ require __DIR__ . '/../../../includes/header.php';
                     <label class="form-label" for="bank_details">Bank details</label>
                     <textarea id="bank_details" name="bank_details" class="form-control" rows="4"
                               placeholder="Equity Bank, Westlands Branch&#10;Account name&#10;0123456789"><?= e($currentSettings['bank_details'] ?? '') ?></textarea>
-                    <span class="hint">
-                        Free text, printed as you type it. Every bank wants a different set of
-                        details and a customer paying by transfer copies the block whole.
-                    </span>
+                    
                 </div>
             </div>
         </div>

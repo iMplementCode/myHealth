@@ -317,14 +317,7 @@ require __DIR__ . '/_period_bar.php';
                 <span class="cell-muted">the order expected VAT, no supplier invoice was recorded</span></h2>
             <strong><?= e(money($unclaimedVat)) ?> not claimed</strong>
         </div>
-        <p class="form-hint u-pad">
-            A purchase order's VAT is what we expected to be billed — the form opens
-            on 16% — so it is no evidence that anybody billed us. Nothing below is on
-            the return. If the supplier <strong>did</strong> issue a tax invoice, open
-            the receipt (or the order, for service work), enter their invoice
-            number and the VAT on it, and this figure
-            moves into the claim.
-        </p>
+        
         <div class="table-wrap">
             <table class="data-table">
                 <thead>

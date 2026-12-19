@@ -199,12 +199,7 @@ require __DIR__ . '/../../includes/header.php';
         <h2 class="panel-title">Public holidays</h2>
     </div>
     <div class="u-pad">
-        <p class="form-hint">
-            Days here are not counted against annual or sick leave. Kenya's fixed-date
-            holidays are seeded for three years; Good Friday, Easter Monday and the two
-            Idds move each year and have to be added, because they cannot be worked out
-            from a calendar.
-        </p>
+        <p class="form-hint">Days here are not counted against annual or sick leave.</p>
         <form method="POST" action="<?= e(url('hr/leave_settings.php')) ?>">
             <?= csrf_field() ?>
             <input type="hidden" name="_action" value="add_holiday">

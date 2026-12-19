@@ -351,11 +351,4 @@ require __DIR__ . '/../../includes/header.php';
     </div>
 <?php endif; ?>
 
-<p class="form-hint u-pad">
-    A count does not overwrite the balance — it posts the difference to the cash
-    book as an adjustment, so the book still adds up and the correction keeps its
-    date, its reason and your name. To see one afterwards, filter the cash book by
-    <strong>Adjustment</strong>.
-</p>
-
 <?php require __DIR__ . '/../../includes/footer.php'; ?>

@@ -574,10 +574,7 @@ $baseQuery = array_filter(['status' => $statusFilter, 'q' => $search, 'focus' =>
         <?= csrf_field() ?>
         <input type="hidden" name="_action" value="request">
 
-        <p class="form-hint">
-            A request records the intention only. No money moves and nothing
-            reaches the books until the loan is approved and then disbursed.
-        </p>
+        <p class="form-hint">A request records the intention only.</p>
 
         <div class="form-grid-2">
             <div class="form-group">
@@ -650,10 +647,7 @@ $baseQuery = array_filter(['status' => $statusFilter, 'q' => $search, 'focus' =>
         <input type="hidden" name="_action" value="disburse">
         <input type="hidden" name="loan_id" value="">
 
-        <p class="form-hint">
-            This is the step that moves money. Cash leaves the account you choose
-            and the loan becomes an amount owed to the business.
-        </p>
+        <p class="form-hint">This is the step that moves money.</p>
 
         <div class="form-grid-2">
             <div class="form-group">

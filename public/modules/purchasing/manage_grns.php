@@ -820,10 +820,7 @@ $baseQuery = array_filter([
             <select name="tax_rate" class="form-control">
                 <?= vat_rate_options('0') ?>
             </select>
-            <span class="form-hint">
-                What is on their tax invoice. This is what the VAT return claims
-                as input tax, so correcting it here corrects the return.
-            </span>
+            <span class="form-hint">What is on their tax invoice.</span>
         </div>
         <div class="form-group">
             <label class="form-label">Notes</label>
@@ -879,12 +876,7 @@ $baseQuery = array_filter([
             <select name="tax_rate" class="form-control" data-grn-tax>
                 <?= vat_rate_options('0') ?>
             </select>
-            <span class="form-hint">
-                Read it off their invoice. This — and only this — is what the
-                VAT return claims as input tax. No tax invoice means
-                <strong>No VAT</strong>: the order's rate is what we expected to
-                be billed, not evidence that we were.
-            </span>
+            <span class="form-hint">Read it off their invoice.</span>
         </div>
 
         <div class="table-wrap">
@@ -929,11 +921,7 @@ $baseQuery = array_filter([
             <button type="button" class="btn btn-ghost btn--sm" data-add-extra>
                 <?= icon('plus') ?> Item not on this order
             </button>
-            <p class="form-hint">
-                Accepting goods you did not order means the order changed. These
-                lines are added to the purchase order at the price you enter, so
-                the order, this receipt and what you owe all agree afterwards.
-            </p>
+            <p class="form-hint">Accepting goods you did not order means the order changed.</p>
         </div>
 
         <div class="form-group">

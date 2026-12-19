@@ -895,12 +895,7 @@ $baseQuery = array_filter([
             </div>
         </div>
 
-        <p class="form-hint" data-service-only hidden>
-            A service holds no stock and is never counted, valued or put on a
-            delivery note. It goes on a quote and an invoice like anything else,
-            and the cost price above is what it costs you to provide — the
-            fitter's day, the fuel — so the margin on the job is real.
-        </p>
+        <p class="form-hint">A service holds no stock and is never counted, valued or put on a delivery note.</p>
 
         <div class="form-group">
             <label class="checkbox">

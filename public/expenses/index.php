@@ -382,11 +382,7 @@ $baseQuery = array_filter([
                     </select>
                 </div>
             </div>
-            <p class="form-hint">
-                Choosing an account writes the movement straight into the cash
-                book, under <strong>Operating expenses</strong> on the daily
-                position. Clearing it takes the entry away again.
-            </p>
+            <p class="form-hint">Choosing an account writes the movement straight into the cash book, under Operating expenses on the daily position.</p>
         </fieldset>
 
         <div class="form-actions">

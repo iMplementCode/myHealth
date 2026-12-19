@@ -164,10 +164,7 @@ require __DIR__ . '/../../includes/header.php';
                 <label class="form-label" for="subtype">Grouping</label>
                 <input type="text" id="subtype" name="subtype" class="form-control" maxlength="24"
                        value="<?= e($editing['subtype'] ?? '') ?>">
-                <span class="hint">
-                    <code>cost_of_sales</code> or <code>operating</code> on an expense. The difference
-                    between those two is the gross margin, which is the number a pharmacy watches.
-                </span>
+                
             </div>
         </div>
 

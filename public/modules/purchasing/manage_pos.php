@@ -1186,11 +1186,7 @@ $baseQuery = array_filter([
             <input type="text" name="notes" class="form-control">
         </div>
 
-        <p class="form-hint">
-            The money leaves the account you choose and appears in the cash book
-            straight away, under <strong>Paid to suppliers</strong> on the daily
-            position. What is left on the order stays under trade payables.
-        </p>
+        <p class="form-hint">The money leaves the account you choose and appears in the cash book straight away, under Paid to suppliers on the daily position.</p>
 
         <div class="form-actions">
             <button type="button" class="btn btn-ghost" data-modal-close>Cancel</button>
@@ -1341,11 +1337,7 @@ $baseQuery = array_filter([
         <input type="hidden" name="_action" value="accept_service">
         <input type="hidden" name="po_id" value="">
 
-        <p class="form-hint">
-            A service never arrives, so it never gets a goods received note.
-            Accepting the work is its equivalent: from this date the supplier
-            is owed for it and it can be paid.
-        </p>
+        <p class="form-hint">A service never arrives, so it never gets a goods received note.</p>
 
         <div class="form-group">
             <label class="form-label">Work accepted on <span class="req">*</span></label>
@@ -1360,11 +1352,7 @@ $baseQuery = array_filter([
         <?php if (column_exists('purchase_order_items', 'supplier_invoice_no')): ?>
         <fieldset class="form-fieldset">
             <legend>Their bill</legend>
-            <p class="form-hint">
-                What the supplier put on their invoice. Their reference, not
-                ours — it is what they will quote when they chase the payment,
-                and the VAT below is only claimable against it.
-            </p>
+            <p class="form-hint">What the supplier put on their invoice.</p>
 
             <div class="form-row">
                 <div class="form-group">
@@ -1383,11 +1371,7 @@ $baseQuery = array_filter([
                 <label class="form-label">VAT they charged</label>
                 <input type="number" name="tax_amount" class="form-control"
                        step="0.01" min="0" placeholder="leave blank if not known yet">
-                <span class="form-hint">
-                    The figure from their invoice, not what the order estimated.
-                    Left blank it is not claimed, and the VAT report lists the
-                    work as a claim you may be missing.
-                </span>
+                <span class="form-hint">The figure from their invoice, not what the order estimated.</span>
             </div>
         </fieldset>
         <?php endif; ?>

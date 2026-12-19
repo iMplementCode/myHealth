@@ -239,10 +239,4 @@ require __DIR__ . '/../../includes/header.php';
     <?php endforeach; ?>
 </div>
 
-<p class="form-hint u-pad">
-    Period reports read the documents themselves every time they are opened,
-    so a correction made to last month's invoice shows here the next time the
-    month is looked at. Nothing is stored, and nothing can drift.
-</p>
-
 <?php require __DIR__ . '/../../includes/footer.php'; ?>

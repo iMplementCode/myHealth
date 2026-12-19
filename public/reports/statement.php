@@ -228,10 +228,6 @@ require __DIR__ . '/_period_bar.php';
                 <?= e($company['phone']) ?><?php endif; ?>.
             <?php endif; ?>
         </p>
-        <p class="cell-muted">
-            Produced <?= e(fmt_date(date('Y-m-d'), 'd F Y')) ?>. Payments received after
-            that date are not shown.
-        </p>
     </footer>
 </div>
 

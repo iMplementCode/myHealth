@@ -200,10 +200,7 @@ require __DIR__ . '/../../includes/header.php';
                             <input type="date" name="end_date" id="end_date" class="form-control" required>
                         </div>
                     </div>
-                    <p class="form-hint">
-                        Weekends and public holidays are not counted against annual or sick
-                        leave. Maternity and paternity are counted in calendar days.
-                    </p>
+                    <p class="form-hint">Weekends and public holidays are not counted against annual or sick leave.</p>
 
                     <div class="form-group">
                         <label class="form-label" for="reason">Reason</label>

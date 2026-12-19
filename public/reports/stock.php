@@ -180,10 +180,4 @@ require __DIR__ . '/../../includes/header.php';
     </div>
 </div>
 
-<p class="form-hint u-pad">
-    The reorder level is each product's <strong>low quantity threshold</strong>,
-    set on the product itself. Stock at cost is the same figure the daily
-    position reports as inventory.
-</p>
-
 <?php require __DIR__ . '/../../includes/footer.php'; ?>

@@ -499,11 +499,7 @@ require __DIR__ . '/../../includes/header.php';
         <input type="hidden" name="_action" value="close">
         <input type="hidden" name="position_date" value="">
 
-        <p class="form-hint">
-            Cash, receivables and liabilities all come from the records that
-            produced them. Only inventory cannot be reconstructed for a past
-            day, so that is the one figure captured here.
-        </p>
+        <p class="form-hint">Cash, receivables and liabilities all come from the records that produced them.</p>
 
         <div class="form-group">
             <label class="form-label">Stock value (at cost) <span class="req">*</span></label>

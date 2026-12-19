@@ -523,10 +523,7 @@ $presets = [
                     </option>
                 <?php endforeach; ?>
             </select>
-            <p class="form-hint">
-                No new money moves: the cash arrived when the advance was received.
-                An advance can only settle its own customer's invoices.
-            </p>
+            <p class="form-hint">No new money moves: the cash arrived when the advance was received.</p>
         </div>
 
         <div class="form-group">

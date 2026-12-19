@@ -87,14 +87,6 @@ if (!$supplier) {
 }
 
 $statement = report_supplier_statement($supplierId, $from, $to);
-$company   = company_settings();
-
-// What the payables report says about this supplier, which is not
-// always the same number — see the note at the foot of the page.
-$owedPerOrder = array_sum(array_map(
-    fn($r) => (float) $r['balance'],
-    array_filter(report_payables($to), fn($r) => (int) $r['supplier_id'] === $supplierId)
-));
 
 $KIND_LABELS = [
     'receipt'    => 'Goods received',
@@ -238,35 +230,6 @@ require __DIR__ . '/../../includes/header.php';
         </table>
     </div>
 
-    <footer class="statement-foot">
-        <p>
-            <strong>Balance = goods received − goods returned − paid</strong>, net of
-            VAT. Input tax is claimed on the
-            <a href="<?= e(url('reports/vat.php')) ?>">VAT return</a>, not settled
-            through this account.
-        </p>
-        <?php if (abs($owedPerOrder - $statement['closing']) > 0.005): ?>
-            <?php // Not a discrepancy to hide — the two figures answer
-                  // different questions, and somebody comparing them
-                  // deserves the reason rather than a support call. ?>
-            <p class="form-hint">
-                <strong>Aged payables shows <?= e(money($owedPerOrder)) ?> for this supplier,
-                not <?= e(money($statement['closing'])) ?>.</strong>
-                Both are right. This statement is a ledger, so it nets the whole
-                account. Aged payables works order by order and never lets one
-                order's credit balance cancel another order's debt — money paid
-                ahead of delivery is a
-                <a href="<?= e(url('reports/payables.php?view=prepayments&as_of=' . $to)) ?>">prepayment</a>,
-                an asset held by the supplier, and it is reported as one rather
-                than quietly reducing what is owed.
-            </p>
-        <?php endif; ?>
-        <p class="cell-muted">
-            Produced <?= e(fmt_date(date('Y-m-d'), 'd F Y')) ?><?php if (!empty($company['name'])): ?>
-            by <?= e($company['name']) ?><?php endif; ?>. Movements recorded after
-            that date are not shown.
-        </p>
-    </footer>
 </div>
 
 <?php require __DIR__ . '/../../includes/footer.php'; ?>

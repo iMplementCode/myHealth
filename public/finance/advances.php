@@ -381,22 +381,12 @@ $baseQuery = array_filter(['status' => $statusFilter, 'q' => $search, 'focus' =>
     <?php pagination_nav($pg, $baseQuery, 'advance'); ?>
 </div>
 
-<p class="form-hint u-pad">
-    To apply an advance, open the customer's invoice and choose
-    <strong>Apply an advance</strong> when recording the payment. No cash moves:
-    the money arrived when the advance did.
-</p>
-
 <template id="tplAdvanceForm">
     <form method="POST" action="<?= e(url('finance/advances.php')) ?>" data-ajax enctype="multipart/form-data">
         <?= csrf_field() ?>
         <input type="hidden" name="_action" value="record">
 
-        <p class="form-hint">
-            The cash is banked now, but it is not income yet — the business owes
-            goods or services for it. It shows under liabilities until an invoice
-            draws it down.
-        </p>
+        <p class="form-hint">The cash is banked now, but it is not income yet — the business owes goods or services for it.</p>
 
         <div class="form-grid-2">
             <div class="form-group">

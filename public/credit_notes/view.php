@@ -411,10 +411,7 @@ require __DIR__ . '/../../includes/header.php';
         <input type="hidden" name="_action" value="refund">
         <input type="hidden" name="credit_note_id" value="">
 
-        <p class="form-hint">
-            The customer paid for goods they have now returned, so this money is
-            no longer the business's. Paying it back clears the liability.
-        </p>
+        <p class="form-hint">The customer paid for goods they have now returned, so this money is no longer the business's.</p>
 
         <div class="form-grid-2">
             <div class="form-group">

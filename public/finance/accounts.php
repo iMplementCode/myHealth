@@ -143,11 +143,7 @@ require __DIR__ . '/../../includes/header.php';
 
 <form class="toolbar" method="GET" action="<?= e(url('finance/accounts.php')) ?>">
     <div class="toolbar-search">
-        <p class="form-hint u-nomargin">
-            An account's type decides how it reports. Cash counts towards cash at
-            hand; loans and credit are owed back, so they stay in operating
-            revenue without being cash.
-        </p>
+        <p class="form-hint u-nomargin">An account's type decides how it reports.</p>
         <?= toolbar_apply('finance/accounts.php') ?>
     </div>
     <button type="button" class="btn btn-primary" data-modal-open="tplAccountForm" data-modal-title="Add Account" data-modal-auto>
