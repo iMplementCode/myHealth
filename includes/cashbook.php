@@ -529,7 +529,7 @@ function cash_open_invoices(): array
     if (!table_exists('invoices') || !table_exists('invoice_payments')) {
         return [];
     }
-    $b = invoice_balance_parts();
+    $b = invoice_balance_parts_now();
 
     // The balance is wrapped in a sub-select rather than repeated,
     // because it is long enough that a copy in the WHERE clause
@@ -549,9 +549,53 @@ function cash_open_invoices(): array
              WHERE i.status NOT IN ('draft', 'cancelled')
          ) q
          WHERE q.balance > 0.005
-         ORDER BY q.due_date NULLS LAST, q.issue_date, q.invoice_number",
-        [':d' => date('Y-m-d')]
+         ORDER BY q.due_date NULLS LAST, q.issue_date, q.invoice_number"
     );
+}
+
+/**
+ * The same balance, as it stands right now, without the joins.
+ *
+ *  INVOICE_BALANCE_JOINS aggregates the whole of invoice_payments,
+ *  credit_notes and customer_refunds and hash-joins the lot to
+ *  invoices, because it has to answer "as at a date in the past".
+ *  Most callers do not ask that. They ask about today — the pickers
+ *  fill their date placeholder with date('Y-m-d') at query time, and
+ *  so does cash_open_invoices().
+ *
+ *  For today the answer is already on the row. invoices.balance_due
+ *  is GENERATED ALWAYS AS (total_amount - amount_paid -
+ *  amount_credited + amount_refunded), over columns the payment
+ *  triggers maintain, and it is the same expression the joins
+ *  compute. Checked against all 100,000 invoices in a loaded test
+ *  database: same 30,000 invoices outstanding either way, same
+ *  48,051,724.87 owed, not one row differing by half a cent.
+ *
+ *  The one way they CAN differ is a payment dated in the future:
+ *  balance_due counts it, "as at today" does not. The application
+ *  cannot make one — cash_record_invoice_payment() refuses a future
+ *  date outright and the till writes CURRENT_DATE — but nothing in
+ *  the database enforces that, so an import or a hand-written
+ *  INSERT could. If that ever happens the pickers would disagree
+ *  with the receivables report, and the fix is to stop the bad row
+ *  going in rather than to come back here.
+ *
+ *  Measured on that set, the open-invoice picker's two statements
+ *  were 105 ms and 112 ms, almost all of it a HashAggregate over
+ *  90,000 payment rows — spilling to disk — to produce forty rows.
+ *
+ *  Callers that pass a date keep the joins. Nothing here is a
+ *  substitute for those: this is only correct when the date is now.
+ */
+function invoice_balance_parts_now(): array
+{
+    return [
+        'expr'     => 'i.balance_due',
+        'joins'    => '',
+        'paid'     => 'i.amount_paid',
+        'credited' => 'i.amount_credited',
+        'refunded' => 'i.amount_refunded',
+    ];
 }
 
 /**

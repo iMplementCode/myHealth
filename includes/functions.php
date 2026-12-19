@@ -547,19 +547,54 @@ function initials(string $name): string
  */
 function table_exists(string $table): bool
 {
-    static $seen = [];
+    static $all = null;
 
-    if (array_key_exists($table, $seen)) {
-        return $seen[$table];
+    /*  One query for the whole schema, not one per table asked about.
+     *
+     *  This used to be a to_regclass() round trip the first time each
+     *  table came up. The cache below made it once per table per
+     *  request rather than once per call, which was the right fix for
+     *  the repeats — but it left the count tracking the number of
+     *  DISTINCT tables guarded, and that number grew. The dashboard
+     *  alone reached seventeen of them: seventeen round trips, a
+     *  third of everything that page asked the database, to learn
+     *  something one query answers in full.
+     *
+     *  Freshness is unchanged, which is the point. The list is still
+     *  built per request and never carried between them, so a
+     *  migration that adds a table is visible on the next request
+     *  exactly as before — the old comment's objection to caching
+     *  across requests still stands and this does not do it.
+     *
+     *  A failed lookup is still not cached: $all stays null, so the
+     *  next call tries again. Remembering "no" from a connection that
+     *  had gone away would turn one blip into a page insisting every
+     *  table is missing.
+     */
+    if ($all === null) {
+        try {
+            $rows = db_all(
+                "SELECT c.relname
+                   FROM pg_class c
+                   JOIN pg_namespace n ON n.oid = c.relnamespace
+                  WHERE c.relkind IN ('r', 'v', 'm', 'p', 'f')
+                    AND n.nspname = ANY (current_schemas(false))"
+            );
+        } catch (Throwable $e) {
+            return false;
+        }
+        $all = [];
+        foreach ($rows as $r) {
+            $all[$r['relname']] = true;
+        }
     }
 
-    try {
-        return $seen[$table] = db_value(
-            "SELECT to_regclass(:t) IS NOT NULL", [':t' => $table]
-        ) === true;
-    } catch (Throwable $e) {
-        return false;
-    }
+    //  Callers pass a bare name; a schema-qualified one is matched on
+    //  its last part, which is what to_regclass() resolved to anyway
+    //  for anything on the search path.
+    $name = str_contains($table, '.') ? substr(strrchr($table, '.'), 1) : $table;
+
+    return isset($all[$name]);
 }
 
 /**

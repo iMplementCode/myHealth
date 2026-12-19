@@ -73,9 +73,13 @@ function lookup_lists(): array
     $cname  = customer_name_sql('c');
     $csearch = "TRIM(CONCAT_WS(' ', c.company_name, c.first_name, c.last_name, c.phone, c.email, c.location))";
 
-    // The cashbook's balance, not a second one. `:d` bounds every
-    // part of it by date and is bound below.
-    $bal = invoice_balance_parts();
+    //  The cashbook's balance, not a second one — but the "as it
+    //  stands now" form of it, because a picker is always asking
+    //  about now. That reads invoices.balance_due, which the payment
+    //  triggers keep, instead of aggregating every payment, credit
+    //  note and refund in the database to show forty rows. There is
+    //  no date to bind any more; see invoice_balance_parts_now().
+    $bal = invoice_balance_parts_now();
 
     return [
         /* Everybody on the books. */
@@ -183,7 +187,7 @@ function lookup_lists(): array
             'order'  => "i.due_date NULLS LAST, i.issue_date, i.invoice_number",
             // Read by the cash book, Manager-only — it carries balances.
             'role'   => ROLE_MANAGER,
-            'params' => [':d' => null],   // filled with today at query time
+            'params' => [],
             'extra'  => [
                 'balance' => "TO_CHAR({$bal['expr']}, 'FM9999999990.00')",
                 'party'   => $cname,
