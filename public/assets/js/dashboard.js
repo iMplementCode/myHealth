@@ -1,13 +1,15 @@
 /* ============================================================
-   iMplement ERP — Dashboard charts (dashboard.js)
+   myHealth Pharmacy & Hospital — Dashboard charts (dashboard.js)
    ------------------------------------------------------------
-   Renders the monthly-sales and top-products charts using
-   Chart.js. Chart data is passed from PHP via the #app-data
-   JSON block (no inline logic). Degrades gracefully when
-   Chart.js or data is unavailable.
+   Renders the monthly revenue-vs-expenses and top-dispensed
+   medicines charts using Chart.js, pulling clinical colours
+   from CSS tokens so light and night-shift themes stay sharp.
    ============================================================ */
 (function () {
     'use strict';
+
+    let salesChartInst = null;
+    let topChartInst = null;
 
     function readData() {
         const el = document.getElementById('app-data');
@@ -21,7 +23,6 @@
         wrap?.querySelector('[data-chart-empty]')?.removeAttribute('hidden');
     }
 
-    // Brand palette pulled from CSS variables so charts stay on-brand.
     function cssVar(name, fallback) {
         const v = getComputedStyle(document.documentElement).getPropertyValue(name).trim();
         return v || fallback;
@@ -31,17 +32,22 @@
         const data = readData();
         const hasChart = typeof window.Chart !== 'undefined';
 
-        const primary = cssVar('--primary', '#29c5f0');
-        const violet = cssVar('--violet', '#7c3aed');
-        const ink = cssVar('--ink-soft', '#7a7f94');
-        const grid = 'rgba(122,127,148,0.12)';
+        const primary = cssVar('--primary', '#0f766e');
+        const cerulean = cssVar('--violet', '#0284c7');
+        const gold = cssVar('--gold', '#d97706');
+        const ink = cssVar('--ink-soft', '#4c6870');
+        const isDark = document.documentElement.getAttribute('data-theme') === 'dark';
+        const grid = isDark ? 'rgba(143,176,184,0.14)' : 'rgba(15,38,44,0.08)';
 
         if (window.Chart) {
             Chart.defaults.color = ink;
-            Chart.defaults.font.family = 'Poppins, system-ui, sans-serif';
+            Chart.defaults.font.family = 'Inter, system-ui, sans-serif';
         }
 
-        // ── Monthly sales vs expenses (line) ──────────────
+        if (salesChartInst) { salesChartInst.destroy(); salesChartInst = null; }
+        if (topChartInst) { topChartInst.destroy(); topChartInst = null; }
+
+        // ── Monthly revenue vs expenses (line) ────────────
         const salesCanvas = document.getElementById('chartMonthlySales');
         const sales = data.salesChart || { labels: [], values: [] };
         const expenses = data.expensesChart || { labels: [], values: [] };
@@ -53,15 +59,14 @@
             } else {
                 const ctx = salesCanvas.getContext('2d');
                 const grad = ctx.createLinearGradient(0, 0, 0, 220);
-                grad.addColorStop(0, 'rgba(41,197,240,0.35)');
-                grad.addColorStop(1, 'rgba(41,197,240,0)');
-                const gold = cssVar('--gold', '#f0b429');
+                grad.addColorStop(0, isDark ? 'rgba(45,212,191,0.32)' : 'rgba(15,118,110,0.22)');
+                grad.addColorStop(1, 'rgba(15,118,110,0)');
                 const datasets = [{
-                    label: 'Sales',
+                    label: 'Dispensing & Revenue',
                     data: sales.values,
                     borderColor: primary,
                     backgroundColor: grad,
-                    borderWidth: 2,
+                    borderWidth: 2.2,
                     fill: true,
                     tension: 0.35,
                     pointRadius: 3,
@@ -80,7 +85,7 @@
                         pointBackgroundColor: gold,
                     });
                 }
-                new Chart(ctx, {
+                salesChartInst = new Chart(ctx, {
                     type: 'line',
                     data: { labels: sales.labels, datasets: datasets },
                     options: {
@@ -96,7 +101,7 @@
             }
         }
 
-        // ── Top products (bar) ────────────────────────────
+        // ── Top dispensed medicines (bar) ─────────────────
         const topCanvas = document.getElementById('chartTopProducts');
         const top = data.topChart || { labels: [], values: [] };
         if (topCanvas) {
@@ -104,14 +109,14 @@
             if (!hasChart || !hasData) {
                 showEmpty(topCanvas);
             } else {
-                new Chart(topCanvas.getContext('2d'), {
+                topChartInst = new Chart(topCanvas.getContext('2d'), {
                     type: 'bar',
                     data: {
                         labels: top.labels,
                         datasets: [{
-                            label: 'Qty sold',
+                            label: 'Qty dispensed',
                             data: top.values,
-                            backgroundColor: violet,
+                            backgroundColor: cerulean,
                             borderRadius: 6,
                             maxBarThickness: 42,
                         }],
@@ -130,8 +135,8 @@
         }
     }
 
-    // Chart.js is loaded with `defer`; wait for full load so the
-    // global is available regardless of script order.
+    window.addEventListener('myhealth:theme-change', render);
+
     if (document.readyState === 'complete') {
         render();
     } else {

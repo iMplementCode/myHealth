@@ -19,6 +19,37 @@ $old    = ['first_name' => '', 'last_name' => '', 'username' => '', 'email' => '
 if (is_post()) {
     csrf_check();
 
+    // ── AJAX credential helpers (Admin-only, CSRF-protected) ──
+    $helperAction = (string) ($_POST['_action'] ?? '');
+    if ($helperAction === 'suggest_username') {
+        $source = input($_POST, 'source') === 'email' ? 'email' : 'name';
+        $gen    = new \MyHealth\Core\Auth\UserCredentialGenerator();
+        $uname  = $gen->suggestUniqueUsername(
+            $source,
+            input($_POST, 'first_name'),
+            input($_POST, 'last_name'),
+            input($_POST, 'email')
+        );
+        if ($uname === '') {
+            json_response([
+                'success' => false,
+                'message' => $source === 'email'
+                    ? 'Enter a valid email address first.'
+                    : 'Enter a first name or last name first.',
+            ], 422);
+        }
+        json_response(['success' => true, 'username' => $uname]);
+    }
+    if ($helperAction === 'generate_password') {
+        $hints = array_filter([
+            input($_POST, 'first_name'),
+            input($_POST, 'last_name'),
+            explode('@', input($_POST, 'email'))[0] ?? '',
+        ]);
+        $pwd = \MyHealth\Core\Auth\UserCredentialGenerator::generatePassword(16, array_values($hints));
+        json_response(['success' => true, 'password' => $pwd]);
+    }
+
     $old = [
         'first_name' => input($_POST, 'first_name'),
         'last_name'  => input($_POST, 'last_name'),
@@ -100,7 +131,7 @@ if (is_post()) {
 $pageTitle    = 'Add User';
 $pageSubtitle = 'Create a new account';
 $pageStyles   = ['forms.css'];
-$pageScripts  = ['validation.js'];
+$pageScripts  = ['validation.js', 'user_form.js'];
 $breadcrumbs  = [['label' => 'Users', 'href' => 'users/index.php'], ['label' => 'Add User']];
 
 require __DIR__ . '/../../includes/header.php';
@@ -137,7 +168,15 @@ $err = fn(string $f) => isset($errors[$f]) ? 'is-error' : '';
             <?php if (isset($errors['email'])): ?><span class="field-err"><?= e($errors['email']) ?></span><?php endif; ?>
         </div>
         <div class="form-group <?= $err('username') ?>">
-            <label class="form-label" for="username">Username <span class="opt">(optional)</span></label>
+            <div class="field-head">
+                <label class="form-label" for="username">Username <span class="opt">(optional)</span></label>
+                <span class="field-actions">
+                    <button type="button" class="field-action-btn" data-gen-username="name"
+                            title="Generate a unique username from first &amp; last name">From name</button>
+                    <button type="button" class="field-action-btn" data-gen-username="email"
+                            title="Generate a unique username from email">From email</button>
+                </span>
+            </div>
             <input type="text" id="username" name="username" class="form-control" autocomplete="off"
                    value="<?= e($old['username']) ?>">
             <?php if (isset($errors['username'])): ?><span class="field-err"><?= e($errors['username']) ?></span>
@@ -166,18 +205,32 @@ $err = fn(string $f) => isset($errors[$f]) ? 'is-error' : '';
 
     <div class="form-grid-2">
         <div class="form-group <?= $err('password') ?>">
-            <label class="form-label" for="password">Password <span class="req">*</span></label>
+            <div class="field-head">
+                <label class="form-label" for="password">Password <span class="req">*</span></label>
+                <span class="field-actions">
+                    <button type="button" class="field-action-btn" data-gen-password
+                            title="Generate a strong random password">Generate</button>
+                    <button type="button" class="field-action-btn" data-copy-password
+                            title="Copy password to clipboard" hidden>Copy</button>
+                </span>
+            </div>
             <div class="input-affix">
                 <input type="password" id="password" name="password" class="form-control" required
+                       autocomplete="new-password"
                        minlength="<?= (int) PASSWORD_MIN_LENGTH ?>" data-match="confirm_password">
-                <button type="button" class="affix-btn" data-toggle-password="password">Show</button>
+                <button type="button" class="affix-btn" data-toggle-password="password" aria-label="Show password">Show</button>
             </div>
             <?php if (isset($errors['password'])): ?><span class="field-err"><?= e($errors['password']) ?></span>
-            <?php else: ?><span class="hint">Minimum 8 characters.</span><?php endif; ?>
+            <?php else: ?><span class="hint">Minimum <?= (int) PASSWORD_MIN_LENGTH ?> characters.</span><?php endif; ?>
         </div>
         <div class="form-group <?= $err('confirm_password') ?>">
             <label class="form-label" for="confirm_password">Confirm password <span class="req">*</span></label>
-            <input type="password" id="confirm_password" name="confirm_password" class="form-control" required minlength="<?= (int) PASSWORD_MIN_LENGTH ?>">
+            <div class="input-affix">
+                <input type="password" id="confirm_password" name="confirm_password" class="form-control" required
+                       autocomplete="new-password"
+                       minlength="<?= (int) PASSWORD_MIN_LENGTH ?>">
+                <button type="button" class="affix-btn" data-toggle-password="confirm_password" aria-label="Show confirm password">Show</button>
+            </div>
             <?php if (isset($errors['confirm_password'])): ?><span class="field-err"><?= e($errors['confirm_password']) ?></span><?php endif; ?>
         </div>
     </div>

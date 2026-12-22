@@ -22,7 +22,29 @@ require_once __DIR__ . '/../includes/public_ui.php';
 
 // Already through? Nothing to do here.
 if (auth_check()) {
-    redirect('dashboard/index.php');
+    redirect(default_landing_page());
+}
+
+/*  Two-factor switched off while somebody was part way through it.
+ *
+ *  This page used to ask only whether a pending sign-in existed,
+ *  never whether a code was still being required. So turning
+ *  two-factor off left anybody already at this box still at it,
+ *  waiting for a code that nothing was going to send any more —
+ *  and the state outlives a redeploy, because sessions are kept in
+ *  the database rather than in the container.
+ *
+ *  The same applies when the mail configuration goes away:
+ *  two_factor_required() reports false once SMTP is unset, and
+ *  then holding somebody at a code box is asking them for
+ *  something the application has decided it does not want.
+ *
+ *  Let the pending state go and send them back to sign in. The
+ *  password alone is now enough, by the operator's own setting.  */
+if (!two_factor_required()) {
+    two_factor_abandon();
+    flash('success', 'Two-step sign-in is switched off. Please sign in with your password.');
+    redirect('login.php');
 }
 
 $pending = two_factor_pending();
@@ -58,10 +80,10 @@ if (is_post()) {
     } else {
         $result = two_factor_verify((string) ($_POST['code'] ?? ''));
         if ($result['success']) {
-            $target = $_SESSION['intended'] ?? 'dashboard/index.php';
+            $target = $_SESSION['intended'] ?? default_landing_page();
             unset($_SESSION['intended']);
             flash('success', $result['message']);
-            redirect(login_safe_target_2fa($target));
+            redirect(login_safe_target($target));
         }
         $errors[] = $result['message'];
         // The pending state may have been torn up by that attempt.
@@ -70,38 +92,6 @@ if (is_post()) {
             redirect('login.php');
         }
     }
-}
-
-/**
- * Where it is safe to send somebody after the code.
- *
- * The same rule the sign-in form applies, and for the same reason:
- * "return to where you were" is the one place an application
- * redirects to a URL somebody else chose, and a phishing page
- * reached from the real domain is far more convincing than one
- * that is not. Nothing but a path on this site is accepted.
- */
-function login_safe_target_2fa(string $target): string
-{
-    $fallback = 'dashboard/index.php';
-    if ($target === '' || str_contains($target, "\n") || str_contains($target, "\r")) {
-        return $fallback;
-    }
-    if (preg_match('#^[a-z][a-z0-9+.-]*:#i', $target) || str_starts_with($target, '//')) {
-        return $fallback;
-    }
-    if (str_contains($target, '..')) {
-        return $fallback;
-    }
-    $path = ltrim((string) parse_url($target, PHP_URL_PATH), '/');
-    if (APP_URL !== '' && str_starts_with('/' . $path, APP_URL . '/')) {
-        $path = ltrim(substr('/' . $path, strlen(APP_URL)), '/');
-    }
-    if ($path === '' || !str_ends_with($path, '.php')) {
-        return $fallback;
-    }
-    $query = parse_url($target, PHP_URL_QUERY);
-    return $path . ($query ? '?' . $query : '');
 }
 
 // Which inbox to open, without printing the address in full on a
@@ -120,6 +110,7 @@ $flashes = flash_pull();
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="theme-color" content="#060911">
     <title>Sign-in code · <?= e(APP_NAME) ?></title>
+    <?= public_favicon_tag() ?>
     <link rel="stylesheet" href="<?= e(asset('assets/css/style.css')) ?>">
     <link rel="stylesheet" href="<?= e(asset('assets/css/forms.css')) ?>">
     <link rel="stylesheet" href="<?= e(asset('assets/css/public.css')) ?>">

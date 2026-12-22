@@ -35,6 +35,14 @@ const PATIENT_SEXES = [
     'unknown'  => 'Not known',
 ];
 
+const PATIENT_GUARDIAN_RELATIONSHIPS = \MyHealth\Core\Clinical\PatientIdentityValidator::GUARDIAN_RELATIONSHIPS;
+
+/** True once migration 074 has added child/guardian columns to patients. */
+function patient_guardian_columns_ready(): bool
+{
+    return function_exists('column_exists') && column_exists('patients', 'is_dependent');
+}
+
 /** What goes on a card: "P-2026-0001". */
 function patient_next_number(): string
 {
@@ -113,6 +121,7 @@ function patient_search(string $term, int $limit = 10): array
               OR LOWER(first_name || ' ' || COALESCE(last_name, '')) LIKE :t
               OR LOWER(patient_number) LIKE :t
               OR phone LIKE :t
+              OR LOWER(COALESCE(national_id, '')) LIKE :t
               OR LOWER(COALESCE(sha_number, '')) LIKE :t)
           ORDER BY last_name NULLS LAST, first_name
           LIMIT " . max(1, $limit),
@@ -152,6 +161,18 @@ function patient_save(?int $id, array $in): array
         $sex = '';
     }
 
+    $hasGuardian = patient_guardian_columns_ready();
+    $identity    = null;
+    $validator   = new \MyHealth\Core\Clinical\PatientIdentityValidator();
+
+    if ($hasGuardian) {
+        $check = $validator->validate($in, $id);
+        if (!$check['ok']) {
+            return $fail($check['message']);
+        }
+        $identity = $check['data'];
+    }
+
     $fields = [
         ':first'   => $first,
         ':last'    => trim((string) ($in['last_name'] ?? '')) ?: null,
@@ -159,8 +180,8 @@ function patient_save(?int $id, array $in): array
         ':sex'     => $sex !== '' ? $sex : null,
         ':phone'   => trim((string) ($in['phone'] ?? '')) ?: null,
         ':email'   => trim((string) ($in['email'] ?? '')) ?: null,
-        ':nid'     => trim((string) ($in['national_id'] ?? '')) ?: null,
-        ':sha'     => trim((string) ($in['sha_number'] ?? '')) ?: null,
+        ':nid'     => $identity !== null ? $identity['national_id'] : (trim((string) ($in['national_id'] ?? '')) ?: null),
+        ':sha'     => $identity !== null ? $identity['sha_number'] : (trim((string) ($in['sha_number'] ?? '')) ?: null),
         ':blood'   => trim((string) ($in['blood_group'] ?? '')) ?: null,
         ':allerg'  => trim((string) ($in['allergies'] ?? '')) ?: null,
         ':chronic' => trim((string) ($in['chronic_conditions'] ?? '')) ?: null,
@@ -169,28 +190,73 @@ function patient_save(?int $id, array $in): array
         ':notes'   => trim((string) ($in['notes'] ?? '')) ?: null,
     ];
 
+    if ($hasGuardian && $identity !== null) {
+        $fields[':is_dep'] = $identity['is_dependent'] ? 't' : 'f';
+        $fields[':g_pid']  = $identity['guardian_patient_id'];
+        $fields[':g_name'] = $identity['guardian_name'];
+        $fields[':g_rel']  = $identity['guardian_relationship'];
+        $fields[':g_ph']   = $identity['guardian_phone'];
+
+        // Default next-of-kin to parent/guardian when registering a child and kin left blank.
+        if ($identity['is_dependent']) {
+            if ($fields[':kin'] === null && $identity['guardian_name'] !== null) {
+                $fields[':kin'] = $identity['guardian_name'];
+            }
+            if ($fields[':kinph'] === null && $identity['guardian_phone'] !== null) {
+                $fields[':kinph'] = $identity['guardian_phone'];
+            }
+        }
+    }
+
     $me  = function_exists('current_user') ? current_user() : null;
     $uid = $me['id'] ?? null;
 
     try {
         if ($id === null) {
-            $number = patient_next_number();
-            $newId = (int) db_value(
-                "INSERT INTO patients
-                    (patient_number, first_name, last_name, date_of_birth, sex,
-                     phone, email, national_id, sha_number, blood_group,
-                     allergies, chronic_conditions, next_of_kin_name, next_of_kin_phone,
-                     notes, created_by, updated_by)
-                 VALUES
-                    (:num, :first, :last, :dob, :sex,
-                     :phone, :email, :nid, :sha, :blood,
-                     :allerg, :chronic, :kin, :kinph,
-                     :notes, :by, :by)
-                 RETURNING patient_id",
-                $fields + [':num' => $number, ':by' => $uid]
-            );
+            $newId = $validator->transaction(function () use ($fields, $uid, $hasGuardian, $identity, $validator, &$number): int {
+                $number = patient_next_number();
+                if ($hasGuardian) {
+                    $pid = (int) db_value(
+                        "INSERT INTO patients
+                            (patient_number, first_name, last_name, date_of_birth, sex,
+                             phone, email, national_id, sha_number, blood_group,
+                             allergies, chronic_conditions, next_of_kin_name, next_of_kin_phone,
+                             is_dependent, guardian_patient_id, guardian_name, guardian_relationship, guardian_phone,
+                             notes, created_by, updated_by)
+                         VALUES
+                            (:num, :first, :last, :dob, :sex,
+                             :phone, :email, :nid, :sha, :blood,
+                             :allerg, :chronic, :kin, :kinph,
+                             :is_dep, :g_pid, :g_name, :g_rel, :g_ph,
+                             :notes, :by, :by)
+                         RETURNING patient_id",
+                        $fields + [':num' => $number, ':by' => $uid]
+                    );
+                    if ($identity !== null && !empty($identity['link_child_ids'])) {
+                        $validator->linkPendingDependents($pid, $identity['link_child_ids']);
+                    }
+                    return $pid;
+                }
+
+                return (int) db_value(
+                    "INSERT INTO patients
+                        (patient_number, first_name, last_name, date_of_birth, sex,
+                         phone, email, national_id, sha_number, blood_group,
+                         allergies, chronic_conditions, next_of_kin_name, next_of_kin_phone,
+                         notes, created_by, updated_by)
+                     VALUES
+                        (:num, :first, :last, :dob, :sex,
+                         :phone, :email, :nid, :sha, :blood,
+                         :allerg, :chronic, :kin, :kinph,
+                         :notes, :by, :by)
+                     RETURNING patient_id",
+                    $fields + [':num' => $number, ':by' => $uid]
+                );
+            });
             if (function_exists('audit_log')) {
-                audit_log('patient_created', 'patient', $newId);
+                audit_log('patient_created', 'patient', $newId, $hasGuardian && $identity !== null && $identity['is_dependent']
+                    ? ['dependent' => true, 'guardian_relationship' => $identity['guardian_relationship']]
+                    : []);
             }
             return ['ok' => true, 'message' => 'Patient ' . $number . ' registered.',
                     'patient_id' => $newId];
@@ -200,25 +266,66 @@ function patient_save(?int $id, array $in): array
             return $fail('That patient no longer exists.');
         }
 
-        db_run(
-            "UPDATE patients
-                SET first_name = :first, last_name = :last, date_of_birth = :dob,
-                    sex = :sex, phone = :phone, email = :email, national_id = :nid,
-                    sha_number = :sha, blood_group = :blood, allergies = :allerg,
-                    chronic_conditions = :chronic, next_of_kin_name = :kin,
-                    next_of_kin_phone = :kinph, notes = :notes,
-                    updated_at = NOW(), updated_by = :by
-              WHERE patient_id = :id",
-            $fields + [':id' => $id, ':by' => $uid]
-        );
+        $validator->transaction(function () use ($fields, $id, $uid, $hasGuardian, $identity, $validator): void {
+            if ($hasGuardian) {
+                db_run(
+                    "UPDATE patients
+                        SET first_name = :first, last_name = :last, date_of_birth = :dob,
+                            sex = :sex, phone = :phone, email = :email, national_id = :nid,
+                            sha_number = :sha, blood_group = :blood, allergies = :allerg,
+                            chronic_conditions = :chronic, next_of_kin_name = :kin,
+                            next_of_kin_phone = :kinph,
+                            is_dependent = :is_dep, guardian_patient_id = :g_pid,
+                            guardian_name = :g_name, guardian_relationship = :g_rel,
+                            guardian_phone = :g_ph,
+                            notes = :notes, updated_at = NOW(), updated_by = :by
+                      WHERE patient_id = :id",
+                    $fields + [':id' => $id, ':by' => $uid]
+                );
+                if ($identity !== null && !empty($identity['link_child_ids'])) {
+                    $validator->linkPendingDependents($id, $identity['link_child_ids']);
+                }
+                return;
+            }
+
+            db_run(
+                "UPDATE patients
+                    SET first_name = :first, last_name = :last, date_of_birth = :dob,
+                        sex = :sex, phone = :phone, email = :email, national_id = :nid,
+                        sha_number = :sha, blood_group = :blood, allergies = :allerg,
+                        chronic_conditions = :chronic, next_of_kin_name = :kin,
+                        next_of_kin_phone = :kinph, notes = :notes,
+                        updated_at = NOW(), updated_by = :by
+                  WHERE patient_id = :id",
+                $fields + [':id' => $id, ':by' => $uid]
+            );
+        });
         if (function_exists('audit_log')) {
             audit_log('patient_updated', 'patient', $id);
         }
         return ['ok' => true, 'message' => 'Patient updated.', 'patient_id' => $id];
     } catch (Throwable $e) {
         error_log('[PATIENTS] save failed: ' . $e->getMessage());
-        return $fail('The patient could not be saved. Please try again.');
+        return $fail(\MyHealth\Core\Clinical\PatientIdentityValidator::friendlyDbError($e));
     }
+}
+
+/** Return child dependants registered under a parent/guardian patient. */
+function patient_dependents(int $guardianPatientId): array
+{
+    if (!patient_guardian_columns_ready()) {
+        return [];
+    }
+    return (new \MyHealth\Core\Clinical\PatientIdentityValidator())->findDependents($guardianPatientId);
+}
+
+/** Return eligible non-dependent adult patients for the parent/guardian dropdown. */
+function patient_eligible_guardians(int $limit = 300): array
+{
+    if (!patient_guardian_columns_ready()) {
+        return [];
+    }
+    return (new \MyHealth\Core\Clinical\PatientIdentityValidator())->listEligibleGuardians($limit);
 }
 
 /** One patient, or null. */

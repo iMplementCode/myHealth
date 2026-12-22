@@ -39,6 +39,8 @@ declare(strict_types=1);
 define('APP_BOOTSTRAPPED', true);
 
 require_once __DIR__ . '/../config.php';
+require_once __DIR__ . '/Core/Autoloader.php';
+\MyHealth\Core\Autoloader::register();
 require_once __DIR__ . '/database.php';
 require_once __DIR__ . '/functions.php';
 require_once __DIR__ . '/errors.php';
@@ -52,6 +54,8 @@ require_once __DIR__ . '/mailer.php';
 require_once __DIR__ . '/two_factor.php';
 require_once __DIR__ . '/lookup.php';
 require_once __DIR__ . '/notifications.php';
+require_once __DIR__ . '/hr.php';
+require_once __DIR__ . '/leave.php';
 
 /*
  * The order below is the order it has to be in.
@@ -76,6 +80,7 @@ security_headers();
 session_store_install();
 
 auth_start_session();
+auth_revalidate_session();
 
 // An authenticated page is nobody else's to cache. Static assets
 // are served by the web server and are unaffected — they are the
@@ -102,4 +107,18 @@ security_gc_maybe();
  */
 if (!defined('APP_PUBLIC_PAGE')) {
     require_login();
+
+    /*  And then a second, narrower deny for the Staff role.
+     *
+     *  require_login() asks whether somebody is signed in. That was
+     *  the only question worth asking while every role could be
+     *  trusted with the shop floor. Staff cannot: the role exists so
+     *  that a storekeeper can apply for leave without thereby being
+     *  given the till, the patient records and the cash book.
+     *
+     *  Most pages here carry no role guard, so this is enforced in
+     *  one place rather than by editing a hundred files and
+     *  remembering to edit the hundred and first. See
+     *  staff_allowed_pages(). */
+    staff_area_guard();
 }

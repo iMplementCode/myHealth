@@ -26,7 +26,7 @@
  *      SMTP_PASS      the mailbox password
  *      SMTP_SECURE    tls   (or ssl on port 465)
  *      MAIL_FROM      no-reply@yourdomain.co.ke
- *      MAIL_FROM_NAME Run AI Technologies
+ *      MAIL_FROM_NAME myHealth Pharmacy & Hospital
  *
  *  Prove it before relying on it:
  *

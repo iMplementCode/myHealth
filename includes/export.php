@@ -351,8 +351,9 @@ function xlsx_cell(string $ref, $value, string $type = 'text', int $style = 0): 
 
     if (in_array($type, XLSX_NUMERIC_TYPES, true)) {
         if (!is_numeric($value)) {
+            $safe = \MyHealth\Core\Security\SecurityGuard::neutralizeSpreadsheetCell((string) $value);
             return '<c r="' . $ref . '"' . $s . ' t="inlineStr"><is><t>'
-                 . xlsx_escape((string) $value) . '</t></is></c>';
+                 . xlsx_escape($safe) . '</t></is></c>';
         }
         return '<c r="' . $ref . '"' . $s . '><v>' . (0 + $value) . '</v></c>';
     }
@@ -360,14 +361,16 @@ function xlsx_cell(string $ref, $value, string $type = 'text', int $style = 0): 
     if ($type === 'date') {
         $serial = xlsx_date_serial((string) $value);
         if ($serial === null) {
+            $safe = \MyHealth\Core\Security\SecurityGuard::neutralizeSpreadsheetCell((string) $value);
             return '<c r="' . $ref . '"' . $s . ' t="inlineStr"><is><t>'
-                 . xlsx_escape((string) $value) . '</t></is></c>';
+                 . xlsx_escape($safe) . '</t></is></c>';
         }
         return '<c r="' . $ref . '"' . $s . '><v>' . $serial . '</v></c>';
     }
 
+    $safe = \MyHealth\Core\Security\SecurityGuard::neutralizeSpreadsheetCell((string) $value);
     return '<c r="' . $ref . '"' . $s . ' t="inlineStr"><is><t xml:space="preserve">'
-         . xlsx_escape((string) $value) . '</t></is></c>';
+         . xlsx_escape($safe) . '</t></is></c>';
 }
 
 /** Pull a column's value out of a row, honouring a callback. */
@@ -682,10 +685,42 @@ function export_format(): string
 }
 
 /**
+ * The most rows any one sheet will carry.
+ *
+ *  An export is the one request in this application with no page
+ *  size: the whole point is "everything matching, not page three".
+ *  Of the twenty-six pages that offer one, exactly one — the audit
+ *  trail — bounded what that means.
+ *
+ *  Measured on this deployment, which runs `php -S` with
+ *  PHP_CLI_SERVER_WORKERS=4. The CLI SAPI defaults memory_limit to
+ *  -1 and max_execution_time to 0, so neither of the two things
+ *  that would normally cut a runaway request short is in force:
+ *
+ *    300,000 rows        242 MB just to fetch, before a
+ *                        spreadsheet is built, and 12 s per request
+ *    8 concurrent        a plain dashboard load, 30 ms when idle,
+ *    exports             took 25.97 s
+ *
+ *  So a handful of export clicks freeze the shop for everybody, and
+ *  a large enough table stops being a slow download and becomes an
+ *  out-of-memory kill of the container — which takes the whole
+ *  application down, not just the request that asked.
+ *
+ *  Fifty thousand rows costs 44 MB, and is far more than any report
+ *  a pharmacy actually runs: a busy month of dispensing is a few
+ *  thousand lines. So nothing legitimate meets this ceiling, and
+ *  nothing can ask for the whole table either.
+ */
+const EXPORT_ROW_CAP = 50000;
+
+/**
  * Send the export in whichever format was asked for.
  *
  * Pages call this instead of choosing a writer themselves, so
- * adding a format is one change here rather than one per page.
+ * adding a format is one change here rather than one per page —
+ * which is also why the row ceiling lives here and not in
+ * twenty-six queries.
  */
 function export_deliver(string $filename, array $sheets): void
 {
@@ -694,10 +729,52 @@ function export_deliver(string $filename, array $sheets): void
     if (($missing = export_missing_requirement($format)) !== null) {
         export_refuse($missing);
     }
+
+    $sheets = export_cap_sheets($sheets);
+
     if ($format === 'pdf') {
         pdf_download($filename, $sheets);
     }
     xlsx_download($filename, $sheets);
+}
+
+/**
+ * Trim every sheet to EXPORT_ROW_CAP, and say so in the sheet when
+ * trimming happened.
+ *
+ * Said loudly and first, because a truncated export that looks
+ * complete is worse than one that refuses: somebody reconciles
+ * against it, or files it. The audit trail has been capped at 5,000
+ * since it was written and never mentioned it — a 6,000-row trail
+ * came back as 5,000 rows with nothing to say which were missing.
+ */
+function export_cap_sheets(array $sheets): array
+{
+    foreach ($sheets as $i => $sheet) {
+        $rows = $sheet['rows'] ?? null;
+        if (!is_array($rows) || count($rows) <= EXPORT_ROW_CAP) {
+            continue;
+        }
+
+        $sheets[$i]['rows'] = array_slice($rows, 0, EXPORT_ROW_CAP);
+
+        /*  Deliberately does not name a total. Callers that bound
+         *  their own query fetch EXPORT_ROW_CAP + 1 as a probe, so
+         *  count($rows) there means "more than the cap" and not the
+         *  number there are — and a precise-looking wrong figure on
+         *  a document somebody reconciles against is worse than no
+         *  figure.
+         *
+         *  Prepended so it is read first; array order is what both
+         *  writers render in. */
+        $sheets[$i]['meta'] = ['⚠ INCOMPLETE' => sprintf(
+            'This file holds the first %s rows and there are more. It is NOT the complete '
+          . 'set — narrow the dates or filters and export again.',
+            number_format(EXPORT_ROW_CAP)
+        )] + ($sheet['meta'] ?? []);
+    }
+
+    return $sheets;
 }
 
 /**

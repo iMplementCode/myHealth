@@ -251,6 +251,117 @@ is the part that matters.
 lets you set the document root when you create it. Point it
 straight at `~/erp/public` and there is nothing else to do.
 
+### Switching two-factor sign-in on
+
+In this order, because the middle step is the one people skip:
+
+```sh
+# 1. configure SMTP_HOST, SMTP_USER, SMTP_PASS, MAIL_FROM
+# 2. prove it actually sends
+php deploy/check-mail.php you@yourdomain.co.ke
+# 3. only then
+TWO_FACTOR_ENABLED=true
+```
+
+Turning it on without working mail does **not** lock anybody out.
+The application signs people in without a code and writes a line to
+the log saying it did, because refusing every sign-in would close
+the shop. The danger is quieter than a lockout: two-factor appears
+to be on, reports as on, and is protecting nobody.
+`deploy/check-hardening.php` reports that combination as a failure.
+
+There are no backup codes. If the mail server breaks later, sign-in
+stops at the code box rather than at the password, and an
+administrator with a shell issues a code:
+
+```sh
+php deploy/two-factor-code.php pharmacist@example.com
+```
+
+That code behaves like an emailed one — single use, same expiry —
+and is written to the audit log as issued from the console. Anybody
+who can run it already has the database, so it gives away nothing
+that was being protected; if it is being used routinely rather than
+in an emergency, the log says so and the mail server is what needs
+fixing.
+
+### Migrations on every push
+
+They already run on deploy — `migrate.php` runs before anything
+listens, in both `nixpacks.toml` and `deploy/Dockerfile`. Pushing to
+GitHub triggers the rebuild, the container starts, the migrations
+apply. That is the right place for them: the database is reachable
+from the application and from nowhere else.
+
+What `.github/workflows/migrations.yml` adds is the half before
+that. On every push it builds the whole database from `schema.sql`
+and every migration on a real PostgreSQL, runs them a second time to
+prove they are idempotent, syntax-checks every PHP file, and asserts
+the invariants that live in the database rather than in PHP — that
+an unbalanced journal entry is refused, that nothing posts to a
+heading, that one document cannot post twice.
+
+A broken migration otherwise reaches the server, where `|| true` in
+the start command swallows it and the site comes up serving
+yesterday's schema behind a banner only an administrator sees. Open,
+and subtly wrong.
+
+Running migrations against production *from* GitHub would mean
+opening the database to GitHub's runners. Don't.
+
+### Running it on Dokploy (or any container platform)
+
+The default build uses `nixpacks.toml`, which serves the site with
+PHP's built-in server. That is fine for a demo and wrong for a
+pharmacy: PHP's own manual says it "should not be used on a public
+network", it has no request timeouts, and it answers
+`PHP_CLI_SERVER_WORKERS` requests at a time — four as shipped. Four
+is the whole shop. Three staff with a page open and one PDF
+rendering, and the fourth person waits.
+
+`deploy/Dockerfile` serves it with nginx and php-fpm instead: a pool
+of 24 workers, a queue in front, a ceiling on how long any request
+may hold a worker, and nginx refusing what should never reach PHP.
+In Dokploy set **Build Type → Dockerfile** and the path to
+`deploy/Dockerfile`. It is deliberately not at the repository root,
+so that a live site does not change how it is served because a file
+appeared in a commit.
+
+**Set these before anything else.** Behind Traefik the two that
+matter are:
+
+```
+TRUSTED_PROXIES=172.16.0.0/12     # the Docker network Traefik is on
+APP_HOSTS=pharmacy.example.com
+APP_ENV=production
+```
+
+`TRUSTED_PROXIES` is not optional and it is not cosmetic. Without
+it every visitor is recorded as Traefik's address, and the login
+lockout counts failures by address as well as by account — so a
+handful of bad passwords from anybody locks out every user at once.
+Unauthenticated, remote, and trivial. Rate limits collapse into one
+bucket for the whole internet, and the audit log records the proxy
+against every action, which is worse than recording nothing because
+it looks like evidence.
+
+Confirm the address rather than guessing it: make one real request
+and read the log. The application writes a `[SECURITY]` line naming
+the exact address it saw whenever `X-Forwarded-For` arrives from a
+hop it does not trust.
+
+Then check the rest:
+
+```sh
+php deploy/check-hardening.php
+```
+
+It reports the proxy setting, the host list, `APP_ENV`, whether the
+database account is a superuser, whether the seeded administrator
+password is still the one published in migration 005, and the
+permissions on `.env`. It exits non-zero when something needs
+fixing, so it can go in a deploy step.
+
 ### Running it locally on XAMPP or WAMP
 
 XAMPP serves `C:\xampp\htdocs`, so the project usually ends up
@@ -269,6 +380,13 @@ The URL is the one thing that changes. With the project at
 
 `/implement_er/` answering **403 Forbidden** is the deny-all
 doing its job, not a fault. Add `/public/`.
+
+The HTTPS redirect in `public/.htaccess` does not fire on
+`localhost`, `127.0.0.1`, or a host ending `.local` or `.test`, so
+plain HTTP works on a development machine without weakening
+anything deployed. Every other host still redirects — including
+one like `localhost.evil.com`, which is why the pattern is
+anchored rather than a substring match.
 
 Better, and closer to production, is to give it a virtual host so
 the document root is `public/` and the URL has nothing extra in

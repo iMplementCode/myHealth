@@ -5,8 +5,9 @@
  *  Login
  * ------------------------------------------------------------
  *  Public page. Authenticates a user and starts a secure
- *  session. Already-authenticated users are redirected to the
- *  dashboard. CSRF-protected; login attempts are throttled.
+ *  session. Already-authenticated users are redirected to their
+ *  default landing page. CSRF-protected; login attempts are
+ *  throttled.
  * ============================================================
  */
 
@@ -15,9 +16,9 @@ define('APP_PUBLIC_PAGE', true);
 require_once __DIR__ . '/../includes/bootstrap.php';
 require_once __DIR__ . '/../includes/public_ui.php';
 
-// Already signed in? Go straight to the dashboard.
+// Already signed in? Go straight to the user's landing page.
 if (auth_check()) {
-    redirect('dashboard/index.php');
+    redirect(default_landing_page());
 }
 
 $errors = [];
@@ -51,7 +52,7 @@ if (is_post()) {
         }
 
         if ($result['success']) {
-            $target = $_SESSION['intended'] ?? 'dashboard/index.php';
+            $target = $_SESSION['intended'] ?? default_landing_page();
             unset($_SESSION['intended']);
             $target = login_safe_target($target);
             flash('success', 'Welcome back!');
@@ -61,52 +62,12 @@ if (is_post()) {
     }
 }
 
-/**
- * Where it is safe to send someone after they sign in.
- *
- * "Return to where you were" is the one place an application
- * cheerfully redirects to a URL somebody else chose. A phishing
- * page reached through a link on the real sign-in domain is far
- * more convincing than one that is not, so nothing but a path on
- * this site is accepted — no scheme, no host, and in particular
- * not //evil.example, which is a URL to another site even though
- * it looks like a path.
- */
-function login_safe_target(string $target): string
-{
-    $fallback = 'dashboard/index.php';
-
-    if ($target === '' || str_contains($target, "\n") || str_contains($target, "\r")) {
-        return $fallback;
-    }
-    // Anything with a scheme, or a protocol-relative //host.
-    if (preg_match('#^[a-z][a-z0-9+.-]*:#i', $target) || str_starts_with($target, '//')) {
-        return $fallback;
-    }
-    if (str_contains($target, '..')) {
-        return $fallback;
-    }
-
-    // The stored value is a REQUEST_URI, so it carries the base
-    // path the app is served from; url() adds that back.
-    $path = ltrim((string) parse_url($target, PHP_URL_PATH), '/');
-    if (APP_URL !== '' && str_starts_with('/' . $path, APP_URL . '/')) {
-        $path = ltrim(substr('/' . $path, strlen(APP_URL)), '/');
-    }
-    if ($path === '' || !str_ends_with($path, '.php')) {
-        return $fallback;
-    }
-
-    $query = parse_url($target, PHP_URL_QUERY);
-    return $path . ($query ? '?' . $query : '');
-}
-
 $flashes = flash_pull();
 
 public_auth_showcase_open('Sign in', 'login');
 ?>
                 <h1 class="mh-auth-title">Sign in to your account</h1>
-                <p class="mh-auth-lead">Enter your credentials to access the facility dashboard.</p>
+                <p class="mh-auth-lead">Enter your credentials to access clinical charts, dispensing and facility operations.</p>
 
                 <?php foreach ($flashes as $f): ?>
                     <div class="alert alert--<?= e($f['type']) ?>" role="status">
@@ -127,7 +88,7 @@ public_auth_showcase_open('Sign in', 'login');
                         <label for="email" class="form-label">Email or username</label>
                         <input type="text" id="email" name="email" class="form-control"
                                value="<?= e($email) ?>" required autofocus autocomplete="username"
-                               placeholder="name@hospital.local or username">
+                               placeholder="you@facility.org or username">
                     </div>
 
                     <div class="form-group">

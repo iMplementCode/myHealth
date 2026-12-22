@@ -88,6 +88,17 @@ final class Database
         $stmt = $pdo->prepare('SET TIME ZONE ' . $pdo->quote($tz));
         $stmt->execute();
 
+        // Bound runaway web queries and lock waits so a slow report or
+        // contested row cannot exhaust all PHP workers (CLI migrations
+        // remain unbounded so large schema changes never time out).
+        if (PHP_SAPI !== 'cli') {
+            $stmtTimeout = max(1000, (int) env('DB_STATEMENT_TIMEOUT_MS', '15000'));
+            $lockTimeout = max(500, (int) env('DB_LOCK_TIMEOUT_MS', '5000'));
+            $pdo->exec('SET statement_timeout = ' . $stmtTimeout);
+            $pdo->exec('SET lock_timeout = ' . $lockTimeout);
+        }
+        $pdo->exec("SET application_name = 'myhealth'");
+
         return self::$instance = $pdo;
     }
 

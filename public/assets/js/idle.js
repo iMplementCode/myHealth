@@ -158,7 +158,29 @@
         if (signingOut) return;
         signingOut = true;
         try { localStorage.removeItem(STORE_KEY); } catch (err) { /* ignore */ }
-        window.location.href = cfg.logoutUrl + (reason === 'manual' ? '' : '?reason=idle');
+
+        // Submit a CSRF-protected POST so logout.php refuses cross-site GETs.
+        const form = document.createElement('form');
+        form.method = 'POST';
+        form.action = cfg.logoutUrl;
+        form.style.display = 'none';
+
+        const tok = document.createElement('input');
+        tok.type = 'hidden';
+        tok.name = 'csrf_token';
+        tok.value = cfg.csrfToken || '';
+        form.appendChild(tok);
+
+        if (reason !== 'manual') {
+            const r = document.createElement('input');
+            r.type = 'hidden';
+            r.name = 'reason';
+            r.value = 'idle';
+            form.appendChild(r);
+        }
+
+        document.body.appendChild(form);
+        form.submit();
     }
 
     /* ── The clock ──────────────────────────────────────────── */

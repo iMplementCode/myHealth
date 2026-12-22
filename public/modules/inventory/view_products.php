@@ -26,6 +26,7 @@ if (is_post() && ($_POST['_action'] ?? '') === 'suggest_sku') {
     if (!csrf_verify($_POST['csrf_token'] ?? null)) {
         json_response(['success' => false, 'message' => 'Security token expired.'], 403);
     }
+    \MyHealth\Core\Auth\AccessControl::requireCapability(\MyHealth\Core\Auth\AccessControl::CAP_STOCK_MANAGE);
     $name = input($_POST, 'name');
     if ($name === '') {
         json_response(['success' => false, 'message' => 'Enter a product name first.']);
@@ -43,7 +44,7 @@ if (is_post() && in_array($_POST['_action'] ?? '', ['create', 'update'], true)) 
     // Inventory is the Manager's to change. Reading the list stays
     // open to anyone signed in — a salesperson has to be able to
     // look a product up — but adding, editing and deleting do not.
-    require_role(ROLE_MANAGER);
+    require_role(ROLE_MANAGER, ROLE_PHARMACIST);
 
     $isCreate = $_POST['_action'] === 'create';
     $id = input_int($_POST, 'product_id');
@@ -247,7 +248,7 @@ if (is_post() && in_array($_POST['_action'] ?? '', ['create', 'update'], true)) 
 /* ── POST: delete product ─────────────────────────────────── */
 if (is_post() && ($_POST['_action'] ?? '') === 'delete') {
     csrf_check();
-    require_role(ROLE_MANAGER);
+    require_role(ROLE_MANAGER, ROLE_PHARMACIST);
     $id = input_int($_POST, 'product_id');
     $product = $id !== null ? db_one("SELECT name FROM products WHERE product_id = :id", [':id' => $id]) : null;
     if (!$product) {
@@ -298,18 +299,21 @@ if ($catId !== null) {
 }
 $whereSql = $where ? 'WHERE ' . implode(' AND ', $where) : '';
 
-$marginSql = margin_percent_sql('p.cost_price', 'p.selling_price');
+$canSeeCost = \MyHealth\Core\Auth\AccessControl::canSeeCostPrices();
+$marginSql  = margin_percent_sql('p.cost_price', 'p.selling_price');
 $sortMap = [
     'name'   => 'p.name ASC',
     'price'  => 'p.selling_price DESC',
     'stock'  => 'p.stock_quantity ASC',
     'newest' => 'p.created_at DESC',
+];
+if ($canSeeCost) {
     // Worst first, because that is the question somebody opens this
     // list to ask. Products with no price have no margin and sort
     // last rather than masquerading as the worst.
-    'margin'     => "$marginSql ASC NULLS LAST",
-    'margin_top' => "$marginSql DESC NULLS LAST",
-];
+    $sortMap['margin']     = "$marginSql ASC NULLS LAST";
+    $sortMap['margin_top'] = "$marginSql DESC NULLS LAST";
+}
 $orderBy = $sortMap[$sort] ?? $sortMap['name'];
 if (!isset($sortMap[$sort])) $sort = 'name';
 
@@ -326,40 +330,53 @@ $selectSql =
 // arrived in Excel as text and would not add up. It is a real
 // workbook now; the old ?export=excel link still works.
 if (wants_export() || ($_GET['export'] ?? '') === 'excel') {
+    $exportCols = [
+        ['label' => 'ID',            'key' => 'product_id',   'type' => 'integer', 'total' => false],
+        ['label' => 'Product',       'key' => 'name'],
+        ['label' => 'SKU',           'key' => 'sku'],
+        ['label' => 'Barcode',       'key' => 'barcode'],
+        ['label' => 'Type',          'key' => 'product_type',
+         'value' => fn($r) => product_type_label($r['product_type'])],
+        ['label' => 'Category',      'key' => 'category_name'],
+    ];
+    if ($canSeeCost) {
+        $exportCols[] = ['label' => 'Supplier', 'key' => 'supplier_name'];
+    }
+    $exportCols[] = ['label' => 'UoM', 'key' => 'uom_abbr'];
+    if ($canSeeCost) {
+        $exportCols[] = ['label' => 'Cost price', 'key' => 'cost_price', 'type' => 'money', 'total' => false];
+    }
+    $exportCols[] = ['label' => 'Selling price', 'key' => 'selling_price', 'type' => 'money', 'total' => false];
+    if ($canSeeCost) {
+        $exportCols[] = [
+            'label' => 'Margin %', 'key' => 'margin_pct', 'type' => 'percent', 'total' => false,
+            'value' => fn($r) => margin_of((float) $r['cost_price'], (float) $r['selling_price'])['percent'],
+        ];
+    }
+    $exportCols[] = ['label' => 'In stock',   'key' => 'stock_quantity',         'type' => 'number'];
+    $exportCols[] = ['label' => 'Reorder at', 'key' => 'low_quantity_threshold', 'type' => 'number', 'total' => false];
+    if ($canSeeCost) {
+        $exportCols[] = [
+            'label' => 'Value at cost', 'key' => 'value', 'type' => 'money',
+            'value' => fn($r) => (float) $r['stock_quantity'] * (float) $r['cost_price'],
+        ];
+    }
+    $exportCols[] = ['label' => 'Status', 'key' => 'is_active', 'value' => fn($r) => $r['is_active'] ? 'Active' : 'Inactive'];
+
     export_deliver(export_filename('products'), [[
-        'name'  => 'Products',
-        'title' => 'Product catalogue',
-        'meta'  => export_meta(['Search' => $search]),
-        'columns' => [
-            ['label' => 'ID',            'key' => 'product_id',   'type' => 'integer', 'total' => false],
-            ['label' => 'Product',       'key' => 'name'],
-            ['label' => 'SKU',           'key' => 'sku'],
-            ['label' => 'Barcode',       'key' => 'barcode'],
-            ['label' => 'Type',          'key' => 'product_type',
-             'value' => fn($r) => product_type_label($r['product_type'])],
-            ['label' => 'Category',      'key' => 'category_name'],
-            ['label' => 'Supplier',      'key' => 'supplier_name'],
-            ['label' => 'UoM',           'key' => 'uom_abbr'],
-            ['label' => 'Cost price',    'key' => 'cost_price',    'type' => 'money', 'total' => false],
-            ['label' => 'Selling price', 'key' => 'selling_price', 'type' => 'money', 'total' => false],
-            // Same figure as the Margin column on screen, from the same
-            // function. Blank where there is no price to take a margin on.
-            ['label' => 'Margin %',      'key' => 'margin_pct',    'type' => 'percent', 'total' => false,
-             'value' => fn($r) => margin_of((float) $r['cost_price'], (float) $r['selling_price'])['percent']],
-            ['label' => 'In stock',      'key' => 'stock_quantity','type' => 'number'],
-            ['label' => 'Reorder at',    'key' => 'low_quantity_threshold', 'type' => 'number', 'total' => false],
-            ['label' => 'Value at cost', 'key' => 'value', 'type' => 'money',
-             'value' => fn($r) => (float) $r['stock_quantity'] * (float) $r['cost_price']],
-            ['label' => 'Status',        'key' => 'is_active', 'value' => fn($r) => $r['is_active'] ? 'Active' : 'Inactive'],
-        ],
-        'rows' => db_all(
+        'name'    => 'Products',
+        'title'   => 'Product catalogue',
+        'meta'    => export_meta(['Search' => $search]),
+        'columns' => $exportCols,
+        'rows'    => db_all(
             "SELECT p.product_id, p.name, p.sku, p.barcode, p.product_type, c.name AS category_name,
                     s.name AS supplier_name, p.cost_price, p.selling_price, p.stock_quantity,
                     u.abbreviation AS uom_abbr, p.low_quantity_threshold, p.is_active
-             $selectSql ORDER BY $orderBy",
+             $selectSql ORDER BY $orderBy
+          LIMIT " . (EXPORT_ROW_CAP + 1),
             $params
         ),
-        'total' => true,
+        'total'   => true,
     ]]);
 }
 
@@ -375,32 +392,27 @@ $products = db_all(
     $params
 );
 
+$canManage  = \MyHealth\Core\Auth\AccessControl::can(\MyHealth\Core\Auth\AccessControl::CAP_STOCK_MANAGE);
 $categories = db_all("SELECT category_id, name FROM categories WHERE is_active = TRUE ORDER BY name");
-$brands     = db_all("SELECT brand_id, name FROM brands WHERE is_active = TRUE ORDER BY name");
-$suppliers  = db_all("SELECT supplier_id, name FROM suppliers WHERE is_active = TRUE ORDER BY name");
-$uoms       = db_all("SELECT uom_id, name, abbreviation FROM units_of_measurement ORDER BY name");
+$brands     = $canManage ? db_all("SELECT brand_id, name FROM brands WHERE is_active = TRUE ORDER BY name") : [];
+$suppliers  = $canManage ? db_all("SELECT supplier_id, name FROM suppliers WHERE is_active = TRUE ORDER BY name") : [];
+$uoms       = $canManage ? db_all("SELECT uom_id, name, abbreviation FROM units_of_measurement ORDER BY name") : [];
 
 // Specifications for the products on this page (for the edit modal),
 // flattened to a "Name: Value" text block per product.
 $specsByProduct = [];
-if ($products) {
+if ($canManage && $products) {
     $ids = implode(',', array_map(fn($p) => (int) $p['product_id'], $products));
     foreach (db_all("SELECT product_id, spec_name, spec_value FROM product_specifications WHERE product_id IN ($ids) ORDER BY sort_order, spec_id") as $sp) {
         $specsByProduct[$sp['product_id']][] = $sp['spec_name'] . ': ' . $sp['spec_value'];
     }
 }
 
-// Who may change what is on the shelf. The list itself is open to
-// anyone signed in — a salesperson looking a product up is not a
-// privilege — but the buttons that write are the Manager's, and
-// showing a button that answers 403 is its own kind of bug.
-$canManage = is_admin() || user_has_role(ROLE_MANAGER);
-
-$pageTitle    = 'Products';
-$pageSubtitle = num($total) . ' product' . ($total === 1 ? '' : 's') . ($filter ? ' · ' . ucfirst($filter) . ' stock filter' : '');
+$pageTitle    = 'Medicines & Catalog';
+$pageSubtitle = num($total) . ' item' . ($total === 1 ? '' : 's') . ($filter ? ' · ' . ucfirst($filter) . ' stock filter' : '');
 $pageStyles   = ['forms.css', 'dashboard.css'];
 $pageScripts  = ['validation.js'];
-$breadcrumbs  = [['label' => 'Inventory'], ['label' => 'Products']];
+$breadcrumbs  = [['label' => 'Pharmacy Stock'], ['label' => 'Medicines & Catalog']];
 
 require __DIR__ . '/../../../includes/header.php';
 
@@ -432,8 +444,10 @@ $baseQuery = array_filter([
             <option value="name" <?= $sort === 'name' ? 'selected' : '' ?>>Name A–Z</option>
             <option value="price" <?= $sort === 'price' ? 'selected' : '' ?>>Price high–low</option>
             <option value="stock" <?= $sort === 'stock' ? 'selected' : '' ?>>Stock low–high</option>
+            <?php if ($canSeeCost): ?>
             <option value="margin" <?= $sort === 'margin' ? 'selected' : '' ?>>Margin low–high</option>
             <option value="margin_top" <?= $sort === 'margin_top' ? 'selected' : '' ?>>Margin high–low</option>
+            <?php endif; ?>
             <option value="newest" <?= $sort === 'newest' ? 'selected' : '' ?>>Newest first</option>
         </select>
     
@@ -442,13 +456,16 @@ $baseQuery = array_filter([
     <div class="u-flex u-gap">
         <?= export_button('modules/inventory/view_products.php', $baseQuery) ?>
         <?php if ($canManage): ?>
+        <a href="<?= e(url('modules/inventory/import_products.php')) ?>" class="btn btn-ghost">
+            <?= icon('in') ?> Import CSV
+        </a>
         <button type="button" class="btn btn-primary"
-                data-modal-open="tplProductForm" data-modal-title="Add Product" data-modal-wide data-modal-auto
+                data-modal-open="tplProductForm" data-modal-title="Add Medicine / Product" data-modal-wide data-modal-auto
                 data-prefill='<?= e(json_encode([
                     '_action' => 'create', 'product_id' => '',
                     'is_active' => 1, 'low_quantity_threshold' => 5,
                     'cost_price' => 0, 'selling_price' => 0, 'stock_quantity' => 0,
-                ], JSON_UNESCAPED_SLASHES)) ?>'><?= icon('plus') ?> Add Product</button>
+                ], JSON_UNESCAPED_SLASHES)) ?>'><?= icon('plus') ?> Add Medicine</button>
         <?php endif; ?>
     </div>
 </div>
@@ -461,23 +478,29 @@ $baseQuery = array_filter([
                     <th>Product</th>
                     <th>SKU</th>
                     <th>Category</th>
+                    <?php if ($canSeeCost): ?>
                     <th class="ta-right">Cost</th>
+                    <?php endif; ?>
                     <th class="ta-right">Price</th>
+                    <?php if ($canSeeCost): ?>
                     <th class="ta-right">Margin</th>
+                    <?php endif; ?>
                     <th class="ta-right">Stock</th>
                     <th>Status</th>
+                    <?php if ($canSeeCost || $canManage): ?>
                     <th class="ta-right">Actions</th>
+                    <?php endif; ?>
                 </tr>
             </thead>
             <tbody>
                 <?php if (!$products): ?>
-                    <tr><td colspan="9" class="table-empty">No products match these filters.</td></tr>
+                    <tr><td colspan="<?= ($canSeeCost ? 8 : 6) + (($canSeeCost || $canManage) ? 1 : 0) ?>" class="table-empty">No products match these filters.</td></tr>
                 <?php endif; ?>
                 <?php foreach ($products as $p):
                     $isSvc = is_service($p);
                     $stockState = $p['stock_quantity'] <= 0 ? 'out'
                         : ($p['stock_quantity'] <= $p['low_quantity_threshold'] ? 'low' : 'ok');
-                    $prefill = json_encode([
+                    $prefill = $canManage ? json_encode([
                         'product_id'             => $p['product_id'],
                         'product_type'           => $p['product_type'] ?? 'goods',
                         'name'                   => $p['name'],
@@ -509,7 +532,7 @@ $baseQuery = array_filter([
                         'ppb_registration_no'    => $p['ppb_registration_no'] ?? '',
                         'requires_rx'            => $p['requires_rx'] ?? false,
                         'specifications'         => implode("\n", $specsByProduct[$p['product_id']] ?? []),
-                    ], JSON_HEX_APOS | JSON_HEX_QUOT);
+                    ], JSON_HEX_APOS | JSON_HEX_QUOT) : '';
                 ?>
                     <tr>
                         <td>
@@ -520,20 +543,40 @@ $baseQuery = array_filter([
                                     <span class="avatar avatar--sm"><?= e(initials($p['name'])) ?></span>
                                 <?php endif; ?>
                                 <div>
-                                    <a class="cell-title panel-link"
-                                       href="<?= e(url('modules/inventory/product_card.php?id=' . (int) $p['product_id'])) ?>"
-                                       title="Where it came from, where it went, and what it made"><?= e($p['name']) ?></a>
-                                    <?php if ($isSvc): ?>
-                                        <span class="badge badge--info">Service</span>
+                                    <?php if ($canSeeCost): ?>
+                                        <a class="cell-title panel-link"
+                                           href="<?= e(url('modules/inventory/product_card.php?id=' . (int) $p['product_id'])) ?>"
+                                           title="Medicine ledger, stock movements &amp; margin"><?= e(drug_label($p)) ?></a>
+                                    <?php else: ?>
+                                        <strong class="cell-title"><?= e(drug_label($p)) ?></strong>
                                     <?php endif; ?>
-                                    <span class="cell-sub"><?= e($p['supplier_name'] ?? '—') ?></span>
+                                    <div style="display:flex; gap:5px; flex-wrap:wrap; margin-top:3px;">
+                                        <?php if ($isSvc): ?>
+                                            <span class="badge badge--info">Service</span>
+                                        <?php endif; ?>
+                                        <?php if (!empty($p['requires_rx'])): ?>
+                                            <span class="badge badge--rx">Rx</span>
+                                        <?php endif; ?>
+                                        <?php if (!empty($p['controlled_schedule'])): ?>
+                                            <span class="badge badge--controlled"><?= e(CONTROLLED_SCHEDULES[$p['controlled_schedule']] ?? 'Controlled') ?></span>
+                                        <?php endif; ?>
+                                        <?php if (($p['storage'] ?? '') === 'cold' || ($p['storage'] ?? '') === 'frozen'): ?>
+                                            <span class="badge badge--cold"><?= $p['storage'] === 'frozen' ? 'Frozen' : 'Cold 2–8°C' ?></span>
+                                        <?php endif; ?>
+                                    </div>
+                                    <span class="cell-sub">
+                                        <?= e(drug_generic_note($p) ?: ($canSeeCost ? ($p['supplier_name'] ?? '—') : '—')) ?>
+                                    </span>
                                 </div>
                             </div>
                         </td>
                         <td class="cell-muted"><?= e($p['sku'] ?: '—') ?></td>
                         <td class="cell-muted"><?= e($p['category_name'] ?? '—') ?></td>
+                        <?php if ($canSeeCost): ?>
                         <td class="ta-right cell-muted"><?= e(money($p['cost_price'])) ?></td>
+                        <?php endif; ?>
                         <td class="ta-right"><strong><?= e(money($p['selling_price'])) ?></strong></td>
+                        <?php if ($canSeeCost): ?>
                         <td class="ta-right">
                             <?php
                             /*  Margin on the price in the column beside it, so
@@ -569,6 +612,7 @@ $baseQuery = array_filter([
                                 </span>
                             <?php endif; ?>
                         </td>
+                        <?php endif; ?>
                         <td class="ta-right">
                             <?php if ($isSvc): ?>
                                 <?php // Not zero — "0" here reads as "out of stock",
@@ -588,10 +632,13 @@ $baseQuery = array_filter([
                                 <span class="badge badge--sent" title="Visible on the website">Web</span>
                             <?php endif; ?>
                         </td>
+                        <?php if ($canSeeCost || $canManage): ?>
                         <td class="ta-right">
                             <div class="row-actions">
+                                <?php if ($canSeeCost): ?>
                                 <a href="<?= e(url('modules/inventory/product_card.php?id=' . (int) $p['product_id'])) ?>"
                                    class="icon-btn" title="History and profit"><?= icon('book') ?></a>
+                                <?php endif; ?>
                                 <?php if ($canManage): ?>
                                 <button type="button" class="icon-btn" title="Edit"
                                         data-modal-open="tplProductForm" data-modal-title="Edit Product"
@@ -606,6 +653,7 @@ $baseQuery = array_filter([
                                 <?php endif; ?>
                             </div>
                         </td>
+                        <?php endif; ?>
                     </tr>
                 <?php endforeach; ?>
             </tbody>
@@ -651,20 +699,25 @@ $baseQuery = array_filter([
                   250" and "Amoxil 500" as two different things, and
                   a row that records only "Amoxil" cannot tell them
                   apart when somebody is counting stock. */ ?>
+        <?php /*  Headings, because this form asks for thirty things and
+                  without them it is thirty things in a column. They carry
+                  data-goods-only alongside the fields they head, so a
+                  service does not get a "The medicine" rule with nothing
+                  underneath it.                                        */ ?>
+        <div class="form-divider" data-goods-only>The medicine</div>
+
         <div class="form-grid-3" data-goods-only>
             <div class="form-group">
                 <label class="form-label">Generic name</label>
                 <input type="text" name="generic_name" class="form-control" maxlength="160"
                        placeholder="Paracetamol">
-                <span class="form-hint">What it actually is. Somebody asking for Panadol
-                    and somebody asking for Hedex want the same thing.</span>
+                <span class="form-hint">Panadol and Hedex are both paracetamol.</span>
             </div>
             <div class="form-group">
                 <label class="form-label">Strength</label>
                 <input type="text" name="strength" class="form-control" maxlength="60"
                        placeholder="500 mg">
-                <span class="form-hint">As it is written on the pack &mdash; 500 mg,
-                    5 mg/ml, 500 mg/125 mg.</span>
+                <span class="form-hint">As written on the pack.</span>
             </div>
             <div class="form-group">
                 <label class="form-label">Form</label>
@@ -695,8 +748,7 @@ $baseQuery = array_filter([
                         <option value="<?= e($k) ?>"><?= e($label) ?></option>
                     <?php endforeach; ?>
                 </select>
-                <span class="form-hint">Cold-chain stock that spent a night out of the
-                    fridge is waste, and nobody can tell by looking.</span>
+                <span class="form-hint">Cold chain left out overnight is waste.</span>
             </div>
             <div class="form-group">
                 <label class="form-label">PPB registration no.</label>
@@ -705,14 +757,21 @@ $baseQuery = array_filter([
             </div>
         </div>
 
+        <div class="form-divider" data-goods-only>Dispensing rules</div>
+
         <div class="form-grid-2" data-goods-only>
             <div class="form-group">
+                <?php /*  A label line of its own. Without it the checkbox
+                          starts at the top of its cell while the select
+                          next door starts below its label, and the two
+                          sit a line apart for no reason a reader can
+                          see.                                          */ ?>
+                <label class="form-label">Prescription</label>
                 <label class="checkbox">
                     <input type="checkbox" name="requires_rx">
                     <span>Prescription only</span>
                 </label>
-                <span class="form-hint">The counter will not sell this without a
-                    prescription on the sale.</span>
+                <span class="form-hint">Refused at the counter without a prescriber.</span>
             </div>
             <div class="form-group">
                 <label class="form-label">Controlled class</label>
@@ -722,10 +781,11 @@ $baseQuery = array_filter([
                         <option value="<?= e($k) ?>"><?= e($label) ?></option>
                     <?php endforeach; ?>
                 </select>
-                <span class="form-hint">Narcotics and psychotropics go in the controlled
-                    register, which is a legal obligation rather than a preference.</span>
+                <span class="form-hint">Narcotics and psychotropics enter the controlled register.</span>
             </div>
         </div>
+
+        <div class="form-divider">Codes and classification</div>
 
         <div class="form-grid-3">
             <div class="form-group">
@@ -781,6 +841,8 @@ $baseQuery = array_filter([
             </div>
         </div>
 
+        <div class="form-divider">Description and images</div>
+
         <div class="form-group">
             <label class="form-label">Description <span class="opt">(full product detail)</span></label>
             <textarea name="description" class="form-control" rows="3"></textarea>
@@ -791,6 +853,8 @@ $baseQuery = array_filter([
             <input type="file" name="images[]" class="form-control" accept="image/jpeg,image/png,image/webp,image/gif" multiple>
             <div class="field-note" data-image-note hidden></div>
         </div>
+
+        <div class="form-divider">Price and stock</div>
 
         <div class="form-grid-3">
             <div class="form-group">
@@ -831,12 +895,7 @@ $baseQuery = array_filter([
             </div>
         </div>
 
-        <p class="form-hint" data-service-only hidden>
-            A service holds no stock and is never counted, valued or put on a
-            delivery note. It goes on a quote and an invoice like anything else,
-            and the cost price above is what it costs you to provide — the
-            fitter's day, the fuel — so the margin on the job is real.
-        </p>
+        <p class="form-hint">A service holds no stock and is never counted, valued or put on a delivery note.</p>
 
         <div class="form-group">
             <label class="checkbox">

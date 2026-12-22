@@ -75,11 +75,14 @@ if ($ret['shortfall_invoice_number']) {
 
 $received = $ret['status'] !== 'awaiting';
 
+use MyHealth\Core\Documents\ClinicalPdfRenderer;
+
 $rows = [];
 foreach ($items as $it) {
     $expected = (float) $it['quantity_expected'];
     $got      = (float) $it['quantity_received'];
     $short    = $expected - $got;
+    $uom      = $it['uom_abbr'] ?? null;
 
     // Before the goods arrive there is nothing to report but the
     // expectation, and printing a received column of zeros would
@@ -87,8 +90,8 @@ foreach ($items as $it) {
     $note = !$received
         ? ''
         : ($short > 0.0005
-            ? num($short, 2) . ' short'
-            : ($short < -0.0005 ? num(-$short, 2) . ' over' : 'Complete'));
+            ? ClinicalPdfRenderer::formatQty($short, $uom) . ' short'
+            : ($short < -0.0005 ? ClinicalPdfRenderer::formatQty(-$short, $uom) . ' over' : 'Complete'));
     if ($received && ($it['condition'] ?? 'good') !== 'good') {
         $note = trim($note . ' · ' . ucfirst(str_replace('_', ' ', $it['condition'])));
     }
@@ -97,10 +100,9 @@ foreach ($items as $it) {
     }
 
     $rows[] = [
-        'name'     => $it['product_name'],
-        'sku'      => $it['sku'],
-        'expected' => num($expected, 2),
-        'quantity' => $received ? num($got, 2) : '',
+        'name'     => ClinicalPdfRenderer::formatProductLabel($it),
+        'expected' => ClinicalPdfRenderer::formatQty($expected, $uom),
+        'quantity' => $received ? ClinicalPdfRenderer::formatQty($got, $uom) : '',
         'note'     => $note,
     ];
 }

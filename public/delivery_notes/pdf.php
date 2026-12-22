@@ -15,7 +15,7 @@
  */
 
 require_once __DIR__ . '/../../includes/bootstrap.php';
-require_login();
+\MyHealth\Core\Auth\AccessControl::requireCapability(\MyHealth\Core\Auth\AccessControl::CAP_DELIVERY);
 require_once __DIR__ . '/../../includes/document_pdf.php';
 require_tables('delivery_notes', 'delivery_note_items');
 
@@ -46,10 +46,14 @@ if (!$dn) {
     redirect('delivery_notes/index.php');
 }
 
+use MyHealth\Core\Documents\ClinicalPdfRenderer;
+
+$pSql  = ClinicalPdfRenderer::productColumnsSql('p', 'uom');
 $items = db_all(
-    "SELECT dni.*, p.name AS product_name, p.sku
+    "SELECT dni.*, p.name AS product_name{$pSql['select']}
      FROM delivery_note_items dni
      JOIN products p ON p.product_id = dni.product_id
+     {$pSql['join']}
      WHERE dni.dn_id = :id
      ORDER BY p.name",
     [':id' => $id]
@@ -99,9 +103,8 @@ $meta[] = ['Status', ucfirst($dn['status'])];
 $rows = [];
 foreach ($items as $it) {
     $rows[] = [
-        'name'     => $it['product_name'],
-        'sku'      => $it['sku'],
-        'quantity' => num($it['quantity'], 2),
+        'name'     => ClinicalPdfRenderer::formatProductLabel($it),
+        'quantity' => ClinicalPdfRenderer::formatQty((float) $it['quantity'], $it['uom_abbr'] ?? null),
         'note'     => $it['notes'] ?: '',
     ];
 }

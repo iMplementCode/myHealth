@@ -18,7 +18,7 @@
  */
 
 require_once __DIR__ . '/../../includes/bootstrap.php';
-require_login();
+\MyHealth\Core\Auth\AccessControl::requireCapability(\MyHealth\Core\Auth\AccessControl::CAP_BILLING);
 require_once __DIR__ . '/../../includes/workflow.php';
 require_once __DIR__ . '/../../includes/documents.php';
 require_tables('proforma_invoices', 'proforma_invoice_items', 'invoices');
@@ -89,7 +89,7 @@ if (is_post() && ($_POST['_action'] ?? '') === 'save') {
             json_response(['success' => false, 'message' => 'A selected product no longer exists.']);
         }
         $items[] = ['pid' => $pid, 'qty' => $qty, 'price' => $price, 'disc' => $disc];
-        $subtotal += max(0, $qty * $price - $disc);
+        $subtotal += max(0, money_line_subtotal($qty, $price, $disc));
     }
     if (!$items) {
         json_response(['success' => false, 'message' => 'Add at least one product line.']);
@@ -466,11 +466,7 @@ $baseQuery = array_filter(['q' => $search, 'status' => $status], fn($v) => $v !=
                 <option value="VAT will be charged at the prevailing rate on invoicing.">
                 <option value="Zero-rated for VAT.">
             </datalist>
-            <p class="form-hint">
-                Says in words what the figures do about tax. Leave it blank and
-                nothing is printed; when no tax is charged the tax row is left
-                off the document entirely.
-            </p>
+            <p class="form-hint">Says in words what the figures do about tax.</p>
         </div>
 
         <div class="db-totals">

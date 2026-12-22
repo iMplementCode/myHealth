@@ -92,7 +92,18 @@ function password_reset_base_url(): ?string
 
     $host = security_safe_host();
     if ($host !== null && $host !== '') {
-        $scheme = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') ? 'https' : 'http';
+        /*  request_is_https() and not $_SERVER['HTTPS'], which is
+         *  unset on every deployment where something else terminates
+         *  TLS — which is this one. Reading it directly emailed
+         *  people an http:// link, so the reset token made its first
+         *  trip across the wire in clear and only then got bounced
+         *  to https. By that point it had been sent.
+         *
+         *  request_is_https() weighs X-Forwarded-Proto against who
+         *  sent it, which is the whole reason it exists; there is no
+         *  reason for a second, weaker copy of the same decision
+         *  here.                                                   */
+        $scheme = request_is_https() ? 'https' : 'http';
         return $scheme . '://' . $host;
     }
 
@@ -301,15 +312,37 @@ function password_reset_complete(string $token, string $password, string $confir
     $pdo = db();
     $pdo->beginTransaction();
     try {
-        db_run(
-            'UPDATE users SET password_hash = :h WHERE user_id = :u',
-            [':h' => password_hash($password, PASSWORD_DEFAULT), ':u' => $found['user_id']]
+        // Lock the reset row and re-verify single-use & expiry inside the
+        // transaction to eliminate concurrent double-use (TOCTOU) races.
+        $locked = db_one(
+            'SELECT reset_id FROM password_resets
+              WHERE reset_id = :r AND consumed_at IS NULL AND expires_at > NOW()
+              FOR UPDATE',
+            [':r' => $found['reset_id']]
         );
+        if (!$locked) {
+            $pdo->rollBack();
+            return ['ok' => false, 'message' =>
+                'That link has expired or has already been used. Ask for a new one.'];
+        }
 
         // Once. Marked consumed inside the same transaction as the
         // change it authorised, so the two cannot come apart.
-        db_run('UPDATE password_resets SET consumed_at = NOW() WHERE reset_id = :r',
-               [':r' => $found['reset_id']]);
+        $spent = db_run(
+            'UPDATE password_resets SET consumed_at = NOW()
+              WHERE reset_id = :r AND consumed_at IS NULL',
+            [':r' => $found['reset_id']]
+        );
+        if ($spent->rowCount() !== 1) {
+            $pdo->rollBack();
+            return ['ok' => false, 'message' =>
+                'That link has expired or has already been used. Ask for a new one.'];
+        }
+
+        db_run(
+            'UPDATE users SET password_hash = :h WHERE user_id = :u AND is_active = TRUE',
+            [':h' => password_hash($password, PASSWORD_DEFAULT), ':u' => $found['user_id']]
+        );
 
         /*  Everything else signed in as this person stops now.
          *

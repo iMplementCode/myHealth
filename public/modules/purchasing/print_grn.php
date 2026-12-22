@@ -22,7 +22,7 @@ require_once __DIR__ . '/../bootstrap.php';
 require_once __DIR__ . '/../../../includes/icons.php';
 require_once __DIR__ . '/../../../includes/document_pdf.php';
 require_once __DIR__ . '/../../../includes/workflow.php';
-require_role(ROLE_MANAGER);
+require_role(ROLE_MANAGER, ROLE_PHARMACIST);
 require_tables('grns', 'grn_items');
 
 $id = input_int($_GET, 'grn_id') ?? input_int($_GET, 'id');
@@ -50,10 +50,14 @@ if (!$grn) {
     redirect('modules/purchasing/manage_grns.php');
 }
 
+use MyHealth\Core\Documents\ClinicalPdfRenderer;
+
+$pSql  = ClinicalPdfRenderer::productColumnsSql('p', 'uom');
 $items = db_all(
-    "SELECT gi.*, p.name AS product_name, p.sku
+    "SELECT gi.*, p.name AS product_name{$pSql['select']}
        FROM grn_items gi
        LEFT JOIN products p ON p.product_id = gi.product_id
+       {$pSql['join']}
       WHERE gi.grn_id = :id
       ORDER BY gi.grn_item_id",
     [':id' => $id]
@@ -106,19 +110,17 @@ foreach ($items as $it) {
     $received += $qty;
     $rejected += $rej;
 
-    $name = $it['product_name'] ?? 'Item';
+    $name = ClinicalPdfRenderer::formatProductLabel($it, 'Item');
+    $sub  = '';
     if ($anyRejected && $rej > 0.0005) {
-        // The renderer's columns are fixed, so the rejection rides
-        // with the name rather than being dropped for want of a
-        // column of its own.
-        $name .= ' — ' . num($rej, 2) . ' rejected';
+        $sub = ClinicalPdfRenderer::formatQty($rej, $it['uom_abbr'] ?? null) . ' rejected';
     }
     $rows[] = [
         'name'       => $name,
-        'sku'        => $it['sku'] ?? '',
-        'qty'        => num($qty, 2),
+        'sub'        => $sub,
+        'qty'        => ClinicalPdfRenderer::formatQty($qty, $it['uom_abbr'] ?? null),
         'unit_price' => money($unit, $symbol),
-        'discount'   => money(0, $symbol),
+        'discount'   => '—',
         'subtotal'   => money($it['subtotal'] ?? ($qty * $unit), $symbol),
     ];
 }
@@ -153,4 +155,6 @@ stream_document_pdf([
     'totals'         => $totals,
     'grand'          => ['Total', money($grn['total_amount'] ?? ($goodsValue + (float) ($grn['tax_amount'] ?? 0)), $symbol)],
     'notes'          => $notes ?: null,
+    'signatures'     => ['Delivered By (Supplier)', 'Received & Inspected By', 'Verified Into Stock By'],
+    'footer'         => 'GRN ' . $grn['grn_number'] . ' · ' . APP_NAME,
 ]);

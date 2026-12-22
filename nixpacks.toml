@@ -39,6 +39,22 @@ pkgs = ["php"]
 #              but it is the difference between a shop that pauses
 #              and a shop that stops.
 #
+#  APP_PORT which port to listen on, and 3000 unless something
+#           says otherwise.
+#
+#           This read $PORT for one commit, on the reasoning that
+#           platforms inject it. They do — and they do not all
+#           inject the port their router is pointed at, so reading
+#           it moved the application off the port Traefik was
+#           already sending requests to and produced the 502 it was
+#           meant to prevent. Losing a live shop to a variable
+#           somebody else sets is the wrong trade.
+#
+#           APP_PORT is nobody's convention, so nothing sets it by
+#           accident. The default is the port this has always
+#           listened on, and an operator who needs another one says
+#           so deliberately.
+#
 #  A note for whoever reads this next: PHP's own manual says this
 #  server "should not be used on a public network". It has no
 #  request timeouts and no connection limits. The application's own
@@ -47,4 +63,4 @@ pkgs = ["php"]
 #  Moving to nginx + php-fpm is worth doing; docs/DEPLOYMENT.md has
 #  that configuration already written and tested.
 [start]
-cmd = "php database_structure/migrate.php || true; PHP_CLI_SERVER_WORKERS=4 php -S 0.0.0.0:3000 -t public public/router.php"
+cmd = "php database_structure/migrate.php || true; PHP_CLI_SERVER_WORKERS=4 php -S 0.0.0.0:${APP_PORT:-3000} -t public public/router.php"

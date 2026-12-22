@@ -430,3 +430,225 @@ function recent_products(int $limit = 5): array
          LIMIT $limit"
     );
 }
+
+/* ─────────────────────────────────────────────────────────────
+ *  Clinical Pharmacy & Hospital Dashboard Metrics and Feeds
+ * ──────────────────────────────────────────────────────────── */
+
+/** Headline clinical & pharmacy counts for the main dashboard. */
+function dashboard_clinical_summary(): array
+{
+    $patients = table_exists('patients')
+        ? stat_row(
+            "SELECT COUNT(*) FILTER (WHERE is_active) AS total_patients,
+                    COUNT(*) FILTER (WHERE is_active AND date_trunc('month', created_at) = date_trunc('month', CURRENT_DATE)) AS new_patients_month,
+                    COUNT(*) FILTER (WHERE is_active AND allergies IS NOT NULL AND TRIM(allergies) <> '') AS patients_with_allergies
+               FROM patients"
+        )
+        : [];
+
+    $visits = table_exists('visits')
+        ? stat_row(
+            "SELECT COUNT(*) FILTER (WHERE status = 'open') AS open_visits,
+                    COUNT(*) FILTER (WHERE status = 'open' AND triage_priority = 'emergency') AS emergency_visits,
+                    COUNT(*) FILTER (WHERE status = 'open' AND triage_priority = 'urgent') AS urgent_visits,
+                    COUNT(*) FILTER (WHERE started_at::date = CURRENT_DATE) AS today_visits
+               FROM visits"
+        )
+        : [];
+
+    $rx = table_exists('prescriptions')
+        ? stat_row(
+            "SELECT COUNT(*) FILTER (WHERE status IN ('pending', 'partially_dispensed')) AS pending_rx,
+                    COUNT(*) FILTER (WHERE prescribed_at::date = CURRENT_DATE) AS today_rx
+               FROM prescriptions"
+        )
+        : [];
+
+    $apts = table_exists('appointments')
+        ? stat_row(
+            "SELECT COUNT(*) FILTER (WHERE scheduled_at::date = CURRENT_DATE AND status IN ('scheduled', 'checked_in')) AS today_appointments,
+                    COUNT(*) FILTER (WHERE scheduled_at::date = CURRENT_DATE AND status = 'scheduled') AS awaiting_checkin
+               FROM appointments"
+        )
+        : [];
+
+    $batches = table_exists('product_batches')
+        ? stat_row(
+            "SELECT COUNT(*) FILTER (WHERE quantity_remaining > 0 AND expiry_date IS NOT NULL AND expiry_date < CURRENT_DATE) AS expired_batches,
+                    COUNT(*) FILTER (WHERE quantity_remaining > 0 AND expiry_date IS NOT NULL
+                                       AND expiry_date >= CURRENT_DATE AND expiry_date <= CURRENT_DATE + INTERVAL '60 days') AS expiring_batches,
+                    COALESCE(SUM(quantity_remaining * COALESCE(unit_cost, 0))
+                        FILTER (WHERE quantity_remaining > 0 AND expiry_date IS NOT NULL AND expiry_date < CURRENT_DATE), 0) AS expired_value
+               FROM product_batches"
+        )
+        : [];
+
+    $todayDispenses = (int) stat_value(
+        "SELECT COUNT(*) FROM invoices
+          WHERE issue_date = CURRENT_DATE AND status NOT IN ('cancelled', 'draft')"
+    );
+
+    $controlledMonth = table_exists('batch_allocations')
+        ? (int) stat_value(
+            "SELECT COUNT(*)
+               FROM batch_allocations ba
+               JOIN products p ON p.product_id = ba.product_id
+              WHERE p.controlled_schedule IS NOT NULL AND p.controlled_schedule <> ''
+                AND ba.quantity > 0
+                AND ba.dispensed_at >= date_trunc('month', CURRENT_DATE)"
+        )
+        : 0;
+
+    $beds = table_exists('beds')
+        ? stat_row(
+            "SELECT COUNT(*) AS total_beds,
+                    COUNT(*) FILTER (WHERE status = 'occupied')  AS occupied_beds,
+                    COUNT(*) FILTER (WHERE status = 'available') AS available_beds
+               FROM beds"
+        )
+        : [];
+    $totalBeds    = (int) ($beds['total_beds'] ?? 0);
+    $occupiedBeds = (int) ($beds['occupied_beds'] ?? 0);
+    $occupancyPct = $totalBeds > 0 ? round(($occupiedBeds / $totalBeds) * 100, 1) : 0.0;
+
+    $labs = table_exists('lab_orders')
+        ? stat_row(
+            "SELECT COUNT(*) FILTER (WHERE status IN ('ordered', 'sample_collected', 'in_progress')) AS pending_labs,
+                    COUNT(*) FILTER (WHERE status IN ('ordered', 'sample_collected', 'in_progress') AND priority = 'stat') AS stat_labs,
+                    COUNT(*) FILTER (WHERE ordered_at::date = CURRENT_DATE AND status <> 'cancelled') AS today_labs
+               FROM lab_orders"
+        )
+        : [];
+
+    $claims = table_exists('insurance_claims')
+        ? stat_row(
+            "SELECT COUNT(*) FILTER (WHERE status IN ('draft', 'submitted', 'approved', 'partially_approved')) AS pending_claims,
+                    COALESCE(SUM(COALESCE(approved_amount, claimed_amount))
+                        FILTER (WHERE status IN ('draft', 'submitted', 'approved', 'partially_approved')), 0) AS pending_claims_amount
+               FROM insurance_claims"
+        )
+        : [];
+
+    return [
+        'total_patients'          => (int)   ($patients['total_patients'] ?? 0),
+        'new_patients_month'      => (int)   ($patients['new_patients_month'] ?? 0),
+        'patients_with_allergies' => (int)   ($patients['patients_with_allergies'] ?? 0),
+        'open_visits'             => (int)   ($visits['open_visits'] ?? 0),
+        'emergency_visits'        => (int)   ($visits['emergency_visits'] ?? 0),
+        'urgent_visits'           => (int)   ($visits['urgent_visits'] ?? 0),
+        'today_visits'            => (int)   ($visits['today_visits'] ?? 0),
+        'pending_rx'              => (int)   ($rx['pending_rx'] ?? 0),
+        'today_rx'                => (int)   ($rx['today_rx'] ?? 0),
+        'today_appointments'      => (int)   ($apts['today_appointments'] ?? 0),
+        'awaiting_checkin'        => (int)   ($apts['awaiting_checkin'] ?? 0),
+        'expired_batches'         => (int)   ($batches['expired_batches'] ?? 0),
+        'expiring_batches'        => (int)   ($batches['expiring_batches'] ?? 0),
+        'expired_value'           => (float) ($batches['expired_value'] ?? 0),
+        'today_dispenses'         => $todayDispenses,
+        'controlled_month'        => $controlledMonth,
+        'beds_total'              => $totalBeds,
+        'beds_occupied'           => $occupiedBeds,
+        'beds_available'          => (int)   ($beds['available_beds'] ?? 0),
+        'occupancy_pct'           => $occupancyPct,
+        'pending_labs'            => (int)   ($labs['pending_labs'] ?? 0),
+        'stat_labs'               => (int)   ($labs['stat_labs'] ?? 0),
+        'today_labs'              => (int)   ($labs['today_labs'] ?? 0),
+        'pending_claims'          => (int)   ($claims['pending_claims'] ?? 0),
+        'pending_claims_amount'   => (float) ($claims['pending_claims_amount'] ?? 0),
+    ];
+}
+
+/** Active clinical visits ordered by triage priority for the dashboard queue. */
+function active_visits_feed(int $limit = 6): array
+{
+    if (!table_exists('visits') || !table_exists('patients')) return [];
+    $limit = max(1, min(20, $limit));
+    return stat_rows(
+        "SELECT v.visit_id, v.visit_number, v.visit_type, v.triage_priority,
+                v.chief_complaint, v.started_at,
+                p.patient_id, p.patient_number, p.first_name, p.last_name, p.allergies,
+                d.name AS department_name
+           FROM visits v
+           JOIN patients p ON p.patient_id = v.patient_id
+           LEFT JOIN departments d ON d.department_id = v.department_id
+          WHERE v.status = 'open'
+          ORDER BY CASE v.triage_priority WHEN 'emergency' THEN 0 WHEN 'urgent' THEN 1 ELSE 2 END,
+                   v.started_at ASC
+          LIMIT $limit"
+    );
+}
+
+/** Pending & partially dispensed prescriptions awaiting the counter. */
+function pending_rx_feed(int $limit = 6): array
+{
+    if (!table_exists('prescriptions') || !table_exists('patients')) return [];
+    $limit = max(1, min(20, $limit));
+    return stat_rows(
+        "SELECT rx.prescription_id, rx.rx_number, rx.prescriber_name, rx.status, rx.prescribed_at,
+                p.patient_id, p.patient_number, p.first_name, p.last_name,
+                (SELECT STRING_AGG(ri.drug_name, ', ' ORDER BY ri.rx_item_id)
+                   FROM prescription_items ri WHERE ri.prescription_id = rx.prescription_id) AS drugs
+           FROM prescriptions rx
+           JOIN patients p ON p.patient_id = rx.patient_id
+          WHERE rx.status IN ('pending', 'partially_dispensed')
+          ORDER BY rx.prescribed_at DESC
+          LIMIT $limit"
+    );
+}
+
+/** Today's scheduled/checked-in outpatient appointments. */
+function today_appointments_feed(int $limit = 6): array
+{
+    if (!table_exists('appointments') || !table_exists('patients')) return [];
+    $limit = max(1, min(20, $limit));
+    return stat_rows(
+        "SELECT a.appointment_id, a.appointment_number, a.scheduled_at, a.appointment_type,
+                a.status, a.reason, a.visit_id,
+                p.patient_id, p.first_name, p.last_name, p.patient_number
+           FROM appointments a
+           JOIN patients p ON p.patient_id = a.patient_id
+          WHERE a.scheduled_at::date = CURRENT_DATE
+            AND a.status IN ('scheduled', 'checked_in')
+          ORDER BY a.scheduled_at ASC
+          LIMIT $limit"
+    );
+}
+
+/** Soonest expiring or already expired stock batches with remaining qty. */
+function expiring_batches_feed(int $limit = 6): array
+{
+    if (!table_exists('product_batches')) return [];
+    $limit = max(1, min(20, $limit));
+    return stat_rows(
+        "SELECT pb.batch_id, pb.batch_number, pb.expiry_date, pb.quantity_remaining,
+                p.product_id, p.name, p.strength, p.dosage_form, u.abbreviation AS uom_abbr,
+                (pb.expiry_date - CURRENT_DATE) AS days_left
+           FROM product_batches pb
+           JOIN products p ON p.product_id = pb.product_id
+           LEFT JOIN units_of_measurement u ON u.uom_id = p.uom_id
+          WHERE pb.quantity_remaining > 0
+            AND pb.expiry_date IS NOT NULL
+            AND pb.expiry_date <= CURRENT_DATE + INTERVAL '90 days'
+          ORDER BY pb.expiry_date ASC
+          LIMIT $limit"
+    );
+}
+
+/** Recent pharmacy dispenses & invoices with patient info. */
+function recent_dispenses_feed(int $limit = 6): array
+{
+    $limit = max(1, min(20, $limit));
+    $hasPatient = column_exists('invoices', 'patient_id') && table_exists('patients');
+    return stat_rows(
+        "SELECT i.invoice_id, i.invoice_number, i.total_amount, i.status, i.issue_date, i.prescriber,
+                " . ($hasPatient ? "TRIM(CONCAT(pt.first_name, ' ', pt.last_name)) AS patient_name," : "NULL AS patient_name,") . "
+                " . customer_name_sql('c') . " AS customer
+           FROM invoices i
+           LEFT JOIN customers c ON c.customer_id = i.customer_id
+           " . ($hasPatient ? "LEFT JOIN patients pt ON pt.patient_id = i.patient_id" : "") . "
+          WHERE i.status <> 'cancelled'
+          ORDER BY i.invoice_id DESC
+          LIMIT $limit"
+    );
+}

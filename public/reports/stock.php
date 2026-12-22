@@ -18,7 +18,7 @@
 require_once __DIR__ . '/../../includes/bootstrap.php';
 require_once __DIR__ . '/../../includes/reports.php';
 require_once __DIR__ . '/../../includes/export.php';
-require_role(ROLE_MANAGER);
+require_role(ROLE_MANAGER, ROLE_PHARMACIST);
 
 $filter = input($_GET, 'show');
 if (!in_array($filter, ['all', 'low', 'out', 'held'], true)) {
@@ -179,11 +179,5 @@ require __DIR__ . '/../../includes/header.php';
         <?php pagination_nav($pg, $baseQuery, 'product'); ?>
     </div>
 </div>
-
-<p class="form-hint u-pad">
-    The reorder level is each product's <strong>low quantity threshold</strong>,
-    set on the product itself. Stock at cost is the same figure the daily
-    position reports as inventory.
-</p>
 
 <?php require __DIR__ . '/../../includes/footer.php'; ?>

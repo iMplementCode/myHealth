@@ -261,10 +261,4 @@ require __DIR__ . '/../../includes/header.php';
     </div>
 </div>
 
-<p class="form-hint u-pad">
-    Age is counted from the due date, so an invoice on 30-day terms is not
-    overdue until day 31. An invoice with no due date is aged from the day it
-    was issued.
-</p>
-
 <?php require __DIR__ . '/../../includes/footer.php'; ?>

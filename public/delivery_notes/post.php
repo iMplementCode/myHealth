@@ -13,7 +13,7 @@
  */
 
 require_once __DIR__ . '/../../includes/bootstrap.php';
-require_login();
+\MyHealth\Core\Auth\AccessControl::requireCapability(\MyHealth\Core\Auth\AccessControl::CAP_DELIVERY);
 require_once __DIR__ . '/../../includes/workflow.php';
 
 if (!is_post()) {

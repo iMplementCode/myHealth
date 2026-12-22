@@ -22,6 +22,19 @@ if (PHP_SAPI !== 'cli' && !defined('APP_BOOTSTRAPPED')) {
 }
 
 /**
+ * Inline SVG favicon so public pages never trigger /favicon.ico 404s.
+ */
+function public_favicon_tag(): string
+{
+    $svg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48">'
+         . '<rect x="2" y="2" width="44" height="44" rx="13" fill="#0d1524" stroke="#29c5f0" stroke-width="3"/>'
+         . '<path d="M21 13h6v8h8v6h-8v8h-6v-8h-8v-6h8z" fill="#29c5f0" opacity="0.25" stroke="#29c5f0" stroke-width="2"/>'
+         . '<path d="M12 24h6l2.3-4.5 3.6 9 2.4-4.5H36" fill="none" stroke="#f0b429" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>'
+         . '</svg>';
+    return '<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,' . rawurlencode($svg) . '">';
+}
+
+/**
  * Render the myHealth brand lockup (emblem + wordmark).
  *
  * @param string $size     'sm' (navbar) | 'md' (cards) | 'lg' (centered auth header)
@@ -75,11 +88,12 @@ function public_icon(string $name, string $class = 'mh-ic'): string
         'check'       => '<polyline points="20 6 9 17 4 12"/>',
         'pill'        => '<path d="m10.5 20.5 10-10a4.95 4.95 0 1 0-7-7l-10 10a4.95 4.95 0 1 0 7 7Z"/><line x1="8.5" y1="8.5" x2="15.5" y2="15.5"/>',
         'activity'    => '<polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/>',
-        'heart-pulse' => '<path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"/><path d="M3.22 12H9.5l1.5-3 2 6 1.5-3h6.28"/>',
+        'stethoscope' => '<path d="M4.8 2.3A.3.3 0 1 0 5 2H4a2 2 0 0 0-2 2v5a6 6 0 0 0 6 6 6 6 0 0 0 6-6V4a2 2 0 0 0-2-2h-1a.2.2 0 1 0 .3.3"/><path d="M8 15v1a6 6 0 0 0 6 6 6 6 0 0 0 6-6v-4"/><circle cx="20" cy="10" r="2"/>',
+        'bed'         => '<path d="M2 4v16"/><path d="M2 8h18a2 2 0 0 1 2 2v10"/><path d="M2 17h20"/><path d="M6 8v9"/>',
+        'flask'       => '<path d="M9 3h6"/><path d="M10 3v6.5L4.5 19a2 2 0 0 0 1.7 3h11.6a2 2 0 0 0 1.7-3L14 9.5V3"/><path d="M7.5 15h9"/>',
         'counter'     => '<rect x="2" y="4" width="20" height="14" rx="2"/><line x1="2" y1="10" x2="22" y2="10"/><line x1="6" y1="14" x2="10" y2="14"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="18" x2="12" y2="21"/>',
         'batches'     => '<path d="M21 8V16a2 2 0 0 1-1 1.73l-7 4a2 2 0 0 1-2 0l-7-4A2 2 0 0 1 3 16V8a2 2 0 0 1 1-1.73l7-4a2 2 0 0 1 2 0l7 4A2 2 0 0 1 21 8z"/><polyline points="3.27 6.96 12 12.01 20.73 6.96"/><line x1="12" y1="22.08" x2="12" y2="12"/>',
         'patients'    => '<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><line x1="19" y1="8" x2="19" y2="14"/><line x1="22" y1="11" x2="16" y2="11"/>',
-        'truck'       => '<rect x="1" y="3" width="15" height="13"/><polygon points="16 8 20 8 23 11 23 16 16 16 16 8"/><circle cx="5.5" cy="18.5" r="2.5"/><circle cx="18.5" cy="18.5" r="2.5"/>',
         'ledger'      => '<rect x="2" y="5" width="20" height="14" rx="2"/><line x1="2" y1="10" x2="22" y2="10"/><circle cx="16.5" cy="14.5" r="1.5"/>',
         'hospital'    => '<path d="M3 21h18"/><path d="M5 21V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v16"/><path d="M12 7v6"/><path d="M9 10h6"/><path d="M9 21v-4h6v4"/>',
         'shield'      => '<path d="M12 2 4 5.5v6c0 4.6 3.4 8.8 8 10.5 4.6-1.7 8-5.9 8-10.5v-6L12 2z"/><polyline points="9 12 11.2 14.2 15.5 9.8"/>',
@@ -89,7 +103,6 @@ function public_icon(string $name, string $class = 'mh-ic'): string
         'clock'       => '<circle cx="12" cy="12" r="9"/><polyline points="12 7 12 12 15.5 14"/>',
         'key'         => '<path d="M21 2l-2 2m-7.61 7.61a5.5 5.5 0 1 1-7.778 7.778 5.5 5.5 0 0 1 7.777-7.777zm0 0L15.5 7.5m0 0 3 3L22 7l-3-3m-3.5 3.5L19 4"/>',
         'menu'        => '<line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/>',
-        'x'           => '<line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/>',
         'receipt'     => '<path d="M6 2h12a1 1 0 0 1 1 1v18l-3-2-3 2-3-2-3 2V3a1 1 0 0 1 1-1z"/><line x1="9" y1="7" x2="15" y2="7"/><line x1="9" y1="11" x2="15" y2="11"/><line x1="9" y1="15" x2="13" y2="15"/>',
         'users'       => '<path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/>',
     ];
@@ -99,39 +112,38 @@ function public_icon(string $name, string $class = 'mh-ic'): string
 }
 
 /**
- * Grouped bar chart (Sales vs Purchases, Jul–Dec) in pure SVG.
+ * Grouped bar chart (Clinical & Pharmacy Revenue vs Costs, Jul–Dec) in pure SVG.
  * Uses illustrative sample figures — never queries tenant data.
  */
-function public_sales_purchases_chart_svg(string $prefix = 'hero'): string
+function public_revenue_purchases_chart_svg(string $prefix = 'hero'): string
 {
     $p = e($prefix);
-    // Months and illustrative heights on a 0..6M KES scale (chart top y=24, baseline y=156 -> 132px span)
     $bars = [
-        ['m' => 'Jul', 'sales' => 2.55, 'purch' => 2.10],
-        ['m' => 'Aug', 'sales' => 2.82, 'purch' => 2.96],
-        ['m' => 'Sep', 'sales' => 2.74, 'purch' => 2.38],
-        ['m' => 'Oct', 'sales' => 3.05, 'purch' => 2.70],
-        ['m' => 'Nov', 'sales' => 3.07, 'purch' => 3.35],
-        ['m' => 'Dec', 'sales' => 3.42, 'purch' => 2.86, 'peak' => '3.42M'],
+        ['m' => 'Jul', 'rev' => 3.65, 'cost' => 2.85],
+        ['m' => 'Aug', 'rev' => 4.10, 'cost' => 3.55],
+        ['m' => 'Sep', 'rev' => 3.92, 'cost' => 3.10],
+        ['m' => 'Oct', 'rev' => 4.38, 'cost' => 3.45],
+        ['m' => 'Nov', 'rev' => 4.46, 'cost' => 3.92],
+        ['m' => 'Dec', 'rev' => 4.92, 'cost' => 3.58, 'peak' => '4.92M'],
     ];
-    $maxVal = 4.5; // 4.5M top line gives clean visual balance (0, 1.5M, 3M, 4.5M)
+    $maxVal = 6.0;
     $baseY  = 152;
     $spanY  = 124;
 
     $gridLines = [
-        ['label' => '4.5M', 'y' => 28],
-        ['label' => '3M',   'y' => 69.3],
-        ['label' => '1.5M', 'y' => 110.7],
-        ['label' => '0',    'y' => 152],
+        ['label' => '6M', 'y' => 28],
+        ['label' => '4M', 'y' => 69.3],
+        ['label' => '2M', 'y' => 110.7],
+        ['label' => '0',  'y' => 152],
     ];
 
-    $svg = '<svg class="mh-chart-svg" viewBox="0 0 360 176" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Sample dispensary sales versus supplier purchases from July to December">'
+    $svg = '<svg class="mh-chart-svg" viewBox="0 0 360 176" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Sample hospital revenue versus procurement and operating costs from July to December">'
          . '<defs>'
-         . '<linearGradient id="' . $p . 'BarSales" x1="0" y1="0" x2="0" y2="1">'
+         . '<linearGradient id="' . $p . 'BarRev" x1="0" y1="0" x2="0" y2="1">'
          . '<stop offset="0%" stop-color="#38d4ff"/>'
          . '<stop offset="100%" stop-color="#0ea5e9"/>'
          . '</linearGradient>'
-         . '<linearGradient id="' . $p . 'BarPurch" x1="0" y1="0" x2="0" y2="1">'
+         . '<linearGradient id="' . $p . 'BarCost" x1="0" y1="0" x2="0" y2="1">'
          . '<stop offset="0%" stop-color="#fb923c"/>'
          . '<stop offset="100%" stop-color="#ea580c"/>'
          . '</linearGradient>'
@@ -146,18 +158,18 @@ function public_sales_purchases_chart_svg(string $prefix = 'hero'): string
     $colStep  = 51;
     foreach ($bars as $i => $b) {
         $x = $colStart + ($i * $colStep);
-        $hSales = round(($b['sales'] / $maxVal) * $spanY, 1);
-        $hPurch = round(($b['purch'] / $maxVal) * $spanY, 1);
-        $ySales = round($baseY - $hSales, 1);
-        $yPurch = round($baseY - $hPurch, 1);
+        $hRev  = round(($b['rev']  / $maxVal) * $spanY, 1);
+        $hCost = round(($b['cost'] / $maxVal) * $spanY, 1);
+        $yRev  = round($baseY - $hRev, 1);
+        $yCost = round($baseY - $hCost, 1);
 
         $svg .= '<g class="mh-bar-group">'
-              . '<rect x="' . $x . '" y="' . $ySales . '" width="13" height="' . $hSales . '" rx="3" fill="url(#' . $p . 'BarSales)"/>'
-              . '<rect x="' . ($x + 15) . '" y="' . $yPurch . '" width="13" height="' . $hPurch . '" rx="3" fill="url(#' . $p . 'BarPurch)"/>'
+              . '<rect x="' . $x . '" y="' . $yRev . '" width="13" height="' . $hRev . '" rx="3" fill="url(#' . $p . 'BarRev)"/>'
+              . '<rect x="' . ($x + 15) . '" y="' . $yCost . '" width="13" height="' . $hCost . '" rx="3" fill="url(#' . $p . 'BarCost)"/>'
               . '<text x="' . ($x + 14) . '" y="168" text-anchor="middle" fill="#8b95a8" font-size="10" font-family="inherit">' . $b['m'] . '</text>';
 
         if (!empty($b['peak'])) {
-            $svg .= '<text x="' . ($x + 14) . '" y="' . ($ySales - 7) . '" text-anchor="middle" fill="#f4f7fb" font-size="10.5" font-weight="700" font-family="inherit">' . e($b['peak']) . '</text>';
+            $svg .= '<text x="' . ($x + 14) . '" y="' . ($yRev - 7) . '" text-anchor="middle" fill="#f4f7fb" font-size="10.5" font-weight="700" font-family="inherit">' . e($b['peak']) . '</text>';
         }
         $svg .= '</g>';
     }
@@ -167,26 +179,26 @@ function public_sales_purchases_chart_svg(string $prefix = 'hero'): string
 }
 
 /**
- * Donut chart showing illustrative monthly dispensing mix by category.
+ * Donut chart showing illustrative monthly hospital & pharmacy revenue mix.
  */
-function public_dispensing_mix_donut_svg(): string
+function public_department_mix_donut_svg(): string
 {
     // r = 38 => circumference = 2 * pi * 38 = 238.76
     $c = 238.76;
     $segments = [
-        ['pct' => 48, 'color' => '#29c5f0', 'label' => 'Prescription (Rx)'],
-        ['pct' => 31, 'color' => '#f97316', 'label' => 'Over-the-Counter'],
-        ['pct' => 14, 'color' => '#8b5cf6', 'label' => 'Chronic & Repeat'],
-        ['pct' => 7,  'color' => '#f0b429', 'label' => 'Cold-Chain & Injectables'],
+        ['pct' => 44, 'color' => '#29c5f0', 'label' => 'Pharmacy & FEFO Rx'],
+        ['pct' => 27, 'color' => '#f97316', 'label' => 'OPD Visits & Triage'],
+        ['pct' => 18, 'color' => '#8b5cf6', 'label' => 'Wards & Inpatient (IPD)'],
+        ['pct' => 11, 'color' => '#f0b429', 'label' => 'Laboratory Diagnostics'],
     ];
 
-    $svg = '<svg class="mh-donut-svg" viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Sample dispensing volume breakdown">'
+    $svg = '<svg class="mh-donut-svg" viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Sample clinical revenue breakdown by department">'
          . '<circle cx="50" cy="50" r="38" fill="none" stroke="rgba(148,163,184,0.12)" stroke-width="11"/>';
 
     $offset = 0.0;
     foreach ($segments as $seg) {
-        $len = round(($seg['pct'] / 100) * $c, 2);
-        $gap = 2.2;
+        $len  = round(($seg['pct'] / 100) * $c, 2);
+        $gap  = 2.2;
         $dash = max(1, $len - $gap);
         $svg .= '<circle cx="50" cy="50" r="38" fill="none" stroke="' . $seg['color'] . '" stroke-width="11"'
               . ' stroke-dasharray="' . $dash . ' ' . round($c - $dash, 2) . '"'
@@ -195,8 +207,8 @@ function public_dispensing_mix_donut_svg(): string
         $offset += $len;
     }
 
-    $svg .= '<text x="50" y="48" text-anchor="middle" fill="#f4f7fb" font-size="13.5" font-weight="700" font-family="inherit">24.6k</text>'
-          . '<text x="50" y="60" text-anchor="middle" fill="#8b95a8" font-size="8.2" font-family="inherit">units dispensed</text>'
+    $svg .= '<text x="50" y="48" text-anchor="middle" fill="#f4f7fb" font-size="13.5" font-weight="700" font-family="inherit">2,480</text>'
+          . '<text x="50" y="60" text-anchor="middle" fill="#8b95a8" font-size="8.2" font-family="inherit">visits · Dec</text>'
           . '</svg>';
 
     $legend = '<ul class="mh-donut-legend">';
@@ -215,9 +227,9 @@ function public_dispensing_mix_donut_svg(): string
 /**
  * Open the 3-column dark showcase shell shared by login.php and signup.php.
  *
- * Left column  : Facility overview (sample KPIs, bar chart, dispensing mix).
+ * Left column  : Hospital & pharmacy overview (sample KPIs, revenue chart, department mix).
  * Center column: The auth card (rendered by the calling page).
- * Right column : Clinical workflow pills + stacked document preview cards.
+ * Right column : Clinical care-to-billing workflow pills + stacked document preview cards.
  */
 function public_auth_showcase_open(string $pageTitle, string $activeMode = 'login'): void
 {
@@ -231,6 +243,7 @@ function public_auth_showcase_open(string $pageTitle, string $activeMode = 'logi
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="theme-color" content="#060911">
     <title><?= e($pageTitle) ?> · <?= e(APP_NAME) ?></title>
+    <?= public_favicon_tag() ?>
     <link rel="stylesheet" href="<?= e(asset('assets/css/style.css')) ?>">
     <link rel="stylesheet" href="<?= e(asset('assets/css/forms.css')) ?>">
     <link rel="stylesheet" href="<?= e(asset('assets/css/public.css')) ?>">
@@ -253,28 +266,28 @@ function public_auth_showcase_open(string $pageTitle, string $activeMode = 'logi
 
     <main class="mh-auth-stage" aria-label="<?= e($modeLabel) ?> workspace preview">
 
-        <!-- ══════════ Left Column: Facility Overview ══════════ -->
-        <aside class="mh-showcase-col mh-showcase-left" aria-label="Sample facility analytics">
+        <!-- ══════════ Left Column: Hospital Overview ══════════ -->
+        <aside class="mh-showcase-col mh-showcase-left" aria-label="Sample hospital analytics">
             <div class="mh-eyebrow">
                 <?= public_icon('hospital', 'mh-ic mh-ic--xs') ?>
-                <span>CLINICAL &amp; DISPENSARY</span>
+                <span>CLINICAL &amp; HOSPITAL</span>
             </div>
-            <h2 class="mh-showcase-heading">Your facility at a glance</h2>
-            <p class="mh-showcase-lead">Dispensary sales, patient volume and batch stock value, updated on every transaction.</p>
+            <h2 class="mh-showcase-heading">Your hospital at a glance</h2>
+            <p class="mh-showcase-lead">OPD visits, IPD bed census, lab orders, pharmacy stock and SHA billing updated in real time.</p>
 
             <div class="mh-kpi-row">
                 <div class="mh-kpi-card">
-                    <span class="mh-kpi-label">Dispensary sales · Dec</span>
-                    <strong class="mh-kpi-value">KES 3.42M</strong>
-                    <span class="mh-kpi-delta mh-kpi-delta--up">&#9650; 11.4% vs Nov</span>
+                    <span class="mh-kpi-label">Facility revenue · Dec</span>
+                    <strong class="mh-kpi-value">KES 4.92M</strong>
+                    <span class="mh-kpi-delta mh-kpi-delta--up">&#9650; 10.3% vs Nov</span>
                 </div>
                 <div class="mh-kpi-card">
-                    <span class="mh-kpi-label">Prescriptions · Dec</span>
-                    <strong class="mh-kpi-value">1,840</strong>
-                    <span class="mh-kpi-delta mh-kpi-delta--up">&#9650; 8.2% vs Nov</span>
+                    <span class="mh-kpi-label">Patient visits · Dec</span>
+                    <strong class="mh-kpi-value">2,480</strong>
+                    <span class="mh-kpi-delta mh-kpi-delta--up">&#9650; 8.4% vs Nov</span>
                 </div>
                 <div class="mh-kpi-card">
-                    <span class="mh-kpi-label">Batch stock value</span>
+                    <span class="mh-kpi-label">Pharmacy stock</span>
                     <strong class="mh-kpi-value">KES 5.18M</strong>
                     <span class="mh-kpi-delta mh-kpi-delta--warn">142 batches · 3 expiring</span>
                 </div>
@@ -283,23 +296,23 @@ function public_auth_showcase_open(string $pageTitle, string $activeMode = 'logi
             <div class="mh-viz-card">
                 <div class="mh-viz-head">
                     <div>
-                        <h3 class="mh-viz-title">Sales vs Purchases</h3>
+                        <h3 class="mh-viz-title">Revenue vs Procurement</h3>
                         <div class="mh-viz-legend">
-                            <span><i class="mh-swatch mh-swatch--cyan"></i>Dispensary sales</span>
-                            <span><i class="mh-swatch mh-swatch--orange"></i>Supplier purchases</span>
+                            <span><i class="mh-swatch mh-swatch--cyan"></i>Clinical &amp; pharmacy</span>
+                            <span><i class="mh-swatch mh-swatch--orange"></i>Supplies &amp; expenses</span>
                         </div>
                     </div>
                     <span class="mh-viz-meta">Jul – Dec · KES</span>
                 </div>
-                <?= public_sales_purchases_chart_svg('auth') ?>
+                <?= public_revenue_purchases_chart_svg('auth') ?>
             </div>
 
             <div class="mh-viz-card">
                 <div class="mh-viz-head">
-                    <h3 class="mh-viz-title">Dispensing mix</h3>
-                    <span class="mh-viz-meta">Units · December</span>
+                    <h3 class="mh-viz-title">Department mix</h3>
+                    <span class="mh-viz-meta">Visits · December</span>
                 </div>
-                <?= public_dispensing_mix_donut_svg() ?>
+                <?= public_department_mix_donut_svg() ?>
             </div>
 
             <p class="mh-sample-note">Sample figures.</p>
@@ -325,29 +338,29 @@ function public_auth_showcase_close(): void
         </section>
 
         <!-- ══════════ Right Column: Clinical Workflow Stack ══════════ -->
-        <aside class="mh-showcase-col mh-showcase-right" aria-label="Sample clinical dispensing workflow">
+        <aside class="mh-showcase-col mh-showcase-right" aria-label="Sample clinical encounter and billing workflow">
             <div class="mh-eyebrow">
                 <?= public_icon('receipt', 'mh-ic mh-ic--xs') ?>
-                <span>COUNTER &amp; BILLING</span>
+                <span>CARE TO BILLING</span>
             </div>
-            <h2 class="mh-showcase-heading">Counter to receipt in a few clicks</h2>
-            <p class="mh-showcase-lead">Patient allergy checks, FEFO batch dispensing and multi-channel payment settle together. Print thermal or PDF slips.</p>
+            <h2 class="mh-showcase-heading">Triage to discharge in one chart</h2>
+            <p class="mh-showcase-lead">Vitals, lab results, e-prescriptions, FEFO dispensing and SHA or cash billing settle from a single encounter.</p>
 
-            <div class="mh-step-pills" role="tablist" aria-label="Dispensing workflow steps">
-                <button type="button" class="mh-step-pill" data-deck-step="patient" role="tab" aria-selected="false">
-                    <span class="mh-step-dot"></span>Patient
+            <div class="mh-step-pills" role="tablist" aria-label="Hospital care workflow steps">
+                <button type="button" class="mh-step-pill" data-deck-step="triage" role="tab" aria-selected="false">
+                    <span class="mh-step-dot"></span>Triage
                 </button>
                 <span class="mh-step-arrow" aria-hidden="true">&rsaquo;</span>
-                <button type="button" class="mh-step-pill" data-deck-step="batch" role="tab" aria-selected="false">
-                    <span class="mh-step-dot"></span>FEFO Batch
+                <button type="button" class="mh-step-pill" data-deck-step="lab" role="tab" aria-selected="false">
+                    <span class="mh-step-dot"></span>Lab &amp; Rx
                 </button>
                 <span class="mh-step-arrow" aria-hidden="true">&rsaquo;</span>
-                <button type="button" class="mh-step-pill" data-deck-step="rx" role="tab" aria-selected="false">
-                    <span class="mh-step-dot"></span>Rx Check
+                <button type="button" class="mh-step-pill" data-deck-step="ward" role="tab" aria-selected="false">
+                    <span class="mh-step-dot"></span>Dispense
                 </button>
                 <span class="mh-step-arrow" aria-hidden="true">&rsaquo;</span>
-                <button type="button" class="mh-step-pill is-active" data-deck-step="receipt" role="tab" aria-selected="true">
-                    <span class="mh-step-dot"></span>Receipt
+                <button type="button" class="mh-step-pill is-active" data-deck-step="bill" role="tab" aria-selected="true">
+                    <span class="mh-step-dot"></span>Invoice
                 </button>
             </div>
 
@@ -356,30 +369,30 @@ function public_auth_showcase_close(): void
                 <div class="mh-float-badge mh-float-badge--top">
                     <span class="mh-float-ic mh-float-ic--cyan"><?= public_icon('pill', 'mh-ic mh-ic--sm') ?></span>
                     <div>
-                        <strong class="mh-float-title">FEFO batch allocated</strong>
+                        <strong class="mh-float-title">FEFO batch &amp; Rx verified</strong>
                         <span class="mh-float-sub">Lot AMX-24B · Exp Oct 2027 · allergy safe</span>
                     </div>
                 </div>
 
                 <!-- Stacked background sheet labels -->
-                <div class="mh-doc-sheet mh-doc-sheet--back3" data-deck-layer="patient">
-                    <span class="mh-doc-tab">PATIENT RECORD</span>
+                <div class="mh-doc-sheet mh-doc-sheet--back3" data-deck-layer="triage">
+                    <span class="mh-doc-tab">TRIAGE &amp; VITALS SHEET</span>
                 </div>
-                <div class="mh-doc-sheet mh-doc-sheet--back2" data-deck-layer="batch">
-                    <span class="mh-doc-tab">FEFO BATCH SHEET</span>
+                <div class="mh-doc-sheet mh-doc-sheet--back2" data-deck-layer="lab">
+                    <span class="mh-doc-tab">LAB RESULTS &amp; E-PRESCRIPTION</span>
                 </div>
-                <div class="mh-doc-sheet mh-doc-sheet--back1" data-deck-layer="rx">
-                    <span class="mh-doc-tab">PRESCRIPTION LOG</span>
+                <div class="mh-doc-sheet mh-doc-sheet--back1" data-deck-layer="ward">
+                    <span class="mh-doc-tab">FEFO DISPENSING LOG</span>
                 </div>
 
-                <!-- Front document: Dispensing Receipt -->
-                <div class="mh-doc-sheet mh-doc-sheet--front is-highlighted" data-deck-layer="receipt">
+                <!-- Front document: Clinical Encounter Summary & Invoice -->
+                <div class="mh-doc-sheet mh-doc-sheet--front is-highlighted" data-deck-layer="bill">
                     <div class="mh-doc-top">
                         <div class="mh-doc-brand">
                             <span class="mh-doc-mini-mark">mH</span>
                             <div>
-                                <strong class="mh-doc-title">DISPENSING RECEIPT</strong>
-                                <span class="mh-doc-sub">Main Dispensary · Till 01 · Morning shift</span>
+                                <strong class="mh-doc-title">CLINICAL INVOICE</strong>
+                                <span class="mh-doc-sub">OPD &amp; Dispensary · Dr. W. Kamau</span>
                             </div>
                         </div>
                         <div class="mh-doc-ref">
@@ -393,49 +406,49 @@ function public_auth_showcase_close(): void
                         <span class="mh-allergy-chip">Allergy: Sulfa</span>
                     </div>
 
-                    <table class="mh-doc-table" aria-label="Sample dispensed items">
+                    <table class="mh-doc-table" aria-label="Sample clinical invoice items">
                         <thead>
                             <tr>
-                                <th>MEDICINE &amp; BATCH</th>
+                                <th>SERVICE / MEDICINE</th>
                                 <th class="ta-right">QTY</th>
                                 <th class="ta-right">AMOUNT</th>
                             </tr>
                         </thead>
                         <tbody>
                             <tr>
+                                <td>OPD Consultation &amp; Triage <small>VST-914</small></td>
+                                <td class="ta-right">1</td>
+                                <td class="ta-right">1,500.00</td>
+                            </tr>
+                            <tr>
+                                <td>Complete Blood Count (CBC) <small>LAB-302</small></td>
+                                <td class="ta-right">1</td>
+                                <td class="ta-right">1,200.00</td>
+                            </tr>
+                            <tr>
                                 <td>Amoxicillin 500mg cap <small>AMX-24B</small></td>
                                 <td class="ta-right">21</td>
                                 <td class="ta-right">1,260.00</td>
-                            </tr>
-                            <tr>
-                                <td>Paracetamol 500mg tab <small>PCM-19A</small></td>
-                                <td class="ta-right">20</td>
-                                <td class="ta-right">300.00</td>
-                            </tr>
-                            <tr>
-                                <td>Insulin Glargine 2–8°C <small>INS-08C</small></td>
-                                <td class="ta-right">1</td>
-                                <td class="ta-right">3,450.00</td>
                             </tr>
                         </tbody>
                         <tfoot>
                             <tr>
                                 <td>Total (KES)</td>
-                                <td class="ta-right">42 units</td>
-                                <td class="ta-right">5,010.00</td>
+                                <td class="ta-right">3 lines</td>
+                                <td class="ta-right">3,960.00</td>
                             </tr>
                         </tfoot>
                     </table>
 
                     <div class="mh-doc-payments">
-                        <div><span>Cash</span><strong>1,560.00</strong></div>
-                        <div><span>M-Pesa</span><strong>3,450.00</strong></div>
+                        <div><span>SHA Claim</span><strong>2,460.00</strong></div>
+                        <div><span>M-Pesa</span><strong>1,500.00</strong></div>
+                        <div><span>Cash</span><strong>0.00</strong></div>
                         <div><span>Card</span><strong>0.00</strong></div>
-                        <div><span>SHA Ref</span><strong>Recorded</strong></div>
                     </div>
 
                     <div class="mh-doc-foot">
-                        <span class="mh-doc-variance">Expired units dispensed: <strong>0</strong></span>
+                        <span class="mh-doc-variance">GL &amp; batch ledger: <strong>Balanced</strong></span>
                         <span class="mh-stamp">VERIFIED</span>
                     </div>
                 </div>
@@ -444,8 +457,8 @@ function public_auth_showcase_close(): void
                 <div class="mh-float-badge mh-float-badge--bottom">
                     <span class="mh-float-ic mh-float-ic--green"><?= public_icon('check', 'mh-ic mh-ic--sm') ?></span>
                     <div>
-                        <strong class="mh-float-title">Counter till balanced</strong>
-                        <span class="mh-float-sub">KES 184,650.00 · M-Pesa &amp; cash reconciled</span>
+                        <strong class="mh-float-title">Shift &amp; SHA claims balanced</strong>
+                        <span class="mh-float-sub">KES 214,650.00 · IFRS ledger posted</span>
                     </div>
                 </div>
             </div>

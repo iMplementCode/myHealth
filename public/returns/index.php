@@ -519,11 +519,7 @@ $baseQuery = array_filter([
                 <span>Product</span><span>Expected</span><span>Received</span><span>Condition</span>
             </div>
             <div data-return-lines-body class="cn-lines"></div>
-            <p class="form-hint">
-                Anything short of the expected quantity is treated as kept by the
-                customer, and can be billed from the list afterwards. Damaged goods
-                are credited but not put back on the shelf.
-            </p>
+            <p class="form-hint">Anything short of the expected quantity is treated as kept by the customer, and can be billed from the list afterwards.</p>
         </div>
 
         <div class="form-group">
@@ -544,16 +540,8 @@ $baseQuery = array_filter([
         <input type="hidden" name="_action" value="bill_shortfall">
         <input type="hidden" name="grn_return_id" value="">
 
-        <p class="form-hint">
-            Goods that did not come back were not returned, so crediting them would
-            be a gift. This raises an invoice for exactly what the customer kept, at
-            the prices they were originally charged and with the same tax treatment.
-        </p>
-        <p class="form-hint">
-            The goods are already with the customer, so create a delivery note from
-            the new invoice to record that — it will show as delivered rather than
-            outstanding.
-        </p>
+        <p class="form-hint">Goods that did not come back were not returned, so crediting them would be a gift.</p>
+        <p class="form-hint">The goods are already with the customer, so create a delivery note from the new invoice to record that — it will show as delivered rather than outstanding.</p>
 
         <div class="form-actions">
             <button type="button" class="btn btn-ghost" data-modal-close>Cancel</button>

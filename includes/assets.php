@@ -50,14 +50,16 @@ if (PHP_SAPI !== 'cli' && !defined('APP_BOOTSTRAPPED')) {
  * of zero, which means never written down.
  */
 const FIXED_ASSET_CATEGORIES = [
-    'Furniture and fittings'   => ['months' => 96,  'hint' => 'Desks, chairs, shelving, counters'],
-    'Computers and IT'         => ['months' => 36,  'hint' => 'Laptops, desktops, servers, network gear'],
-    'Office equipment'         => ['months' => 60,  'hint' => 'Printers, phones, air conditioning'],
-    'Tools and machinery'      => ['months' => 60,  'hint' => 'Ladders, crimpers, testers, power tools'],
-    'Security and CCTV'        => ['months' => 60,  'hint' => 'Our own installed cameras, alarms, gates'],
-    'Motor vehicles'           => ['months' => 60,  'hint' => 'Vans, motorcycles'],
-    'Buildings and improvements' => ['months' => 300, 'hint' => 'Premises, partitioning, wiring a unit out'],
-    'Land'                     => ['months' => 0,   'hint' => 'Never depreciated — land does not wear out'],
+    'Medical and lab equipment'  => ['months' => 60,  'hint' => 'Analyzers, monitors, autoclaves, diagnostic devices'],
+    'Cold chain and refrigeration' => ['months' => 60, 'hint' => 'Vaccine fridges, pharmacy coolers, temperature loggers'],
+    'Furniture and fittings'     => ['months' => 96,  'hint' => 'Dispensing counters, shelving, consultation desks, ward beds'],
+    'Computers and IT'           => ['months' => 36,  'hint' => 'POS terminals, laptops, desktops, servers, barcode scanners'],
+    'Office equipment'           => ['months' => 60,  'hint' => 'Receipt printers, label printers, phones, air conditioning'],
+    'Tools and machinery'        => ['months' => 60,  'hint' => 'Backup generators, inverters, maintenance equipment'],
+    'Security and access'        => ['months' => 60,  'hint' => 'Facility cameras, alarms, controlled-drug safes'],
+    'Motor vehicles'             => ['months' => 60,  'hint' => 'Ambulances, delivery vans, motorcycles'],
+    'Buildings and improvements' => ['months' => 300, 'hint' => 'Clinic premises, partitioning, clean-room fit-out'],
+    'Land'                       => ['months' => 0,   'hint' => 'Never depreciated — land does not wear out'],
 ];
 
 /** The default life for a category, in months. */

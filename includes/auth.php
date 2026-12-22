@@ -32,8 +32,7 @@ function auth_start_session(): void
         return;
     }
 
-    $secure = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off')
-        || (($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '') === 'https');
+    $secure = request_is_https();
 
     /*  Refuse a session id the browser invented.
      *
@@ -120,7 +119,7 @@ function auth_start_session(): void
 function auth_fingerprint(): string
 {
     $ua = $_SERVER['HTTP_USER_AGENT'] ?? '';
-    $ip = $_SERVER['REMOTE_ADDR'] ?? '';
+    $ip = client_ip();
 
     if (str_contains($ip, ':')) {
         $parts = explode(':', $ip);
@@ -190,7 +189,7 @@ function auth_attempt(string $identifier, string $password, bool $remember = fal
         // same time to answer. Otherwise the response time alone
         // tells an attacker which email addresses are real.
         if (!$user) {
-            password_verify($password, '$2y$12$usesomesillystringfoeswvUDcx7kOOxLhCFRThJEyd3PpZ4KTNGq');
+            password_verify($password, auth_dummy_hash());
         }
         auth_register_failure($identifier);
         return $genericFail;
@@ -228,7 +227,12 @@ function auth_attempt(string $identifier, string $password, bool $remember = fal
      *  the code on the next visit.                                */
     if (two_factor_required()) {
         $started = two_factor_begin($user);
-        if (!$started['sent']) {
+
+        //  A code that could not be sent still leaves the sign-in
+        //  pending, so that one issued from the server can be used.
+        //  Only a failure with nothing pending — an account with no
+        //  email address — ends here.
+        if (!$started['sent'] && empty($started['pending'])) {
             return ['success' => false, 'message' => $started['message']];
         }
         $_SESSION[TWO_FACTOR_SESSION_KEY]['remember'] = $remember;
@@ -256,6 +260,55 @@ function auth_attempt(string $identifier, string $password, bool $remember = fal
     return ['success' => true, 'message' => 'Signed in successfully.'];
 }
 
+/**
+ * A hash to check a password against when the account does not exist.
+ *
+ * The point of it is timing: a sign-in that finds no account must
+ * take as long as one that finds an account and a wrong password, or
+ * the clock tells an attacker which addresses are real. That is why
+ * the check above verifies against something rather than returning
+ * early.
+ *
+ * It only works if the dummy costs the same as a real hash, and the
+ * value that lived here did not. It was the example string from the
+ * PHP manual — which is 61 characters where bcrypt is 60, so
+ * password_get_info() called it "unknown" and it could never match
+ * anything. Worse, it declared cost 12 while this system issues cost
+ * 10, and crypt() does the work before it fails. Measured: 62ms
+ * against a real hash, 256ms against the dummy. Over HTTP that came
+ * out as 0.08s for a real account and 0.27s for one that did not
+ * exist — the enumeration oracle the dummy was added to remove, four
+ * times larger than it would have been with no dummy at all, and
+ * pointing the other way.
+ *
+ * So: a real bcrypt hash, of a random string nobody holds, at
+ * whatever cost this installation actually issues. If the default
+ * ever moves — a PHP upgrade, or a configured cost — the stored
+ * constant stops matching and one is computed to fit, with a line in
+ * the log saying the constant below should be refreshed.
+ */
+function auth_dummy_hash(): string
+{
+    static $dummy = null;
+    if ($dummy !== null) {
+        return $dummy;
+    }
+
+    //  bcrypt, cost 10, of 64 random hex characters. Nothing can be
+    //  signed in with it; it exists only to burn the same time.
+    $stored = '$2y$10$kkPTuusnzE9XsMtQgH80TOzF3FzZDzO2SxyGzwzssUzTGly5QWhFe';
+
+    if (!password_needs_rehash($stored, PASSWORD_DEFAULT)) {
+        return $dummy = $stored;
+    }
+
+    error_log('[AUTH] the dummy password hash no longer matches PASSWORD_DEFAULT, so it is '
+            . 'being recomputed on every process start. Regenerate the constant in '
+            . 'auth_dummy_hash() with: php -r \'echo password_hash(bin2hex(random_bytes(32)), PASSWORD_DEFAULT);\'');
+
+    return $dummy = password_hash(bin2hex(random_bytes(32)), PASSWORD_DEFAULT);
+}
+
 /** Populate the session for an authenticated user and rotate the id. */
 function auth_establish_session(array $user): void
 {
@@ -265,11 +318,69 @@ function auth_establish_session(array $user): void
     $_SESSION['user_email'] = $user['email'];
     $_SESSION['role_id']    = $user['role_id'] !== null ? (int) $user['role_id'] : null;
     $_SESSION['role_name']  = $user['role_name'] ?? null;
-    $_SESSION['created']     = time();
-    $_SESSION['started_at']  = time();          // drives the absolute lifetime
-    $_SESSION['last_activity'] = time();
+    $_SESSION['created']          = time();
+    $_SESSION['started_at']       = time();          // drives the absolute lifetime
+    $_SESSION['last_activity']    = time();
+    $_SESSION['_auth_checked_at'] = time();
     // Bind this session to the browser it was created in.
     $_SESSION['fingerprint'] = auth_fingerprint();
+}
+
+/**
+ * Re-verify the live account status and role against the database.
+ *
+ * Runs on every state-changing POST request and at most once per 60 seconds
+ * on GET requests so deactivated accounts are evicted immediately and role
+ * demotions take effect without waiting for session expiry.
+ */
+function auth_revalidate_session(bool $force = false): void
+{
+    if (!auth_check()) {
+        return;
+    }
+
+    $now       = time();
+    $lastCheck = (int) ($_SESSION['_auth_checked_at'] ?? 0);
+    $isPost    = strtoupper((string) ($_SERVER['REQUEST_METHOD'] ?? 'GET')) === 'POST';
+
+    if (!$force && !$isPost && ($now - $lastCheck) < 60) {
+        return;
+    }
+
+    $userId = (int) $_SESSION['user_id'];
+    try {
+        $repo  = new \MyHealth\Core\Auth\UserRepository();
+        $state = $repo->findLiveAuthState($userId);
+    } catch (Throwable $e) {
+        error_log('[AUTH] live session revalidation skipped: ' . $e->getMessage());
+        return;
+    }
+
+    if ($state === null || !$state['is_active']) {
+        audit_log('auth.session_revoked_inactive', 'users', $userId, ['ip' => client_ip()]);
+        auth_logout();
+        if (PHP_SAPI !== 'cli' && !headers_sent()) {
+            auth_start_session();
+            flash('error', 'Your account is no longer active. Please contact an administrator.');
+        }
+        return;
+    }
+
+    $oldRole = $_SESSION['role_name'] ?? null;
+    $oldId   = $_SESSION['role_id'] ?? null;
+    if ($oldRole !== $state['role_name'] || $oldId !== $state['role_id']) {
+        $_SESSION['role_id']   = $state['role_id'];
+        $_SESSION['role_name'] = $state['role_name'];
+        if (session_status() === PHP_SESSION_ACTIVE && !headers_sent()) {
+            session_regenerate_id(true);
+        }
+        audit_log('auth.session_role_synced', 'users', $userId, [
+            'from' => $oldRole,
+            'to'   => $state['role_name'],
+        ]);
+    }
+
+    $_SESSION['_auth_checked_at'] = $now;
 }
 
 /** Destroy the current session and any remember-me token/cookie. */
@@ -281,9 +392,16 @@ function auth_logout(): void
     auth_clear_remember_token();
 
     $_SESSION = [];
-    if (ini_get('session.use_cookies')) {
+    if (ini_get('session.use_cookies') && !headers_sent()) {
         $p = session_get_cookie_params();
-        setcookie(session_name(), '', time() - 42000, $p['path'], $p['domain'], $p['secure'], $p['httponly']);
+        setcookie(session_name(), '', [
+            'expires'  => time() - 42000,
+            'path'     => $p['path'] ?: '/',
+            'domain'   => $p['domain'] ?: '',
+            'secure'   => (bool) ($p['secure'] ?? request_is_https()),
+            'httponly' => true,
+            'samesite' => $p['samesite'] ?: 'Lax',
+        ]);
     }
     if (session_status() === PHP_SESSION_ACTIVE) {
         session_destroy();
@@ -489,8 +607,14 @@ function password_policy_check(string $password, array $personal = []): ?string
  *  Remember me (DB-backed selector/validator tokens)
  * ──────────────────────────────────────────────────────────── */
 
-define('REMEMBER_COOKIE', 'implement_erp_remember');
+define('REMEMBER_COOKIE', 'myhealth_remember');
 define('REMEMBER_LIFETIME', 60 * 60 * 24 * 30); // 30 days
+
+/*  How long the just-replaced validator stays acceptable after a
+ *  rotation. Long enough for requests a browser issued together to
+ *  arrive over a slow connection; short enough that it is nothing
+ *  against the thirty-day life of the cookie it protects. */
+define('REMEMBER_ROTATION_GRACE', 30); // seconds
 
 function auth_issue_remember_token(int $userId, ?string $selector = null): void
 {
@@ -503,13 +627,21 @@ function auth_issue_remember_token(int $userId, ?string $selector = null): void
         // Reusing the selector rotates the token in place, which is
         // what makes replay detectable: one selector, one validator,
         // and a mismatch means two browsers hold the same cookie.
+        /*  On rotation the validator being replaced is kept, with
+         *  the time it was replaced. auth_try_remember() accepts it
+         *  for REMEMBER_ROTATION_GRACE seconds afterwards, because a
+         *  browser firing two requests at once presents it a few
+         *  milliseconds later and is not a thief. See migration 070. */
         db_run(
-            "INSERT INTO remember_tokens (selector, validator_hash, user_id, expires_at, last_used_at, ip_address)
-             VALUES (:s, :v, :u, :e, NOW(), :ip)
+            "INSERT INTO remember_tokens
+                (selector, validator_hash, user_id, expires_at, last_used_at, ip_address, rotated_at)
+             VALUES (:s, :v, :u, :e, NOW(), :ip, NOW())
              ON CONFLICT (selector) DO UPDATE
-                SET validator_hash = EXCLUDED.validator_hash,
+                SET previous_validator_hash = remember_tokens.validator_hash,
+                    validator_hash = EXCLUDED.validator_hash,
                     expires_at     = EXCLUDED.expires_at,
                     last_used_at   = NOW(),
+                    rotated_at     = NOW(),
                     ip_address     = EXCLUDED.ip_address",
             [
                 ':s' => $selector, ':v' => $hash, ':u' => $userId, ':e' => $expires,
@@ -574,9 +706,49 @@ function auth_try_remember(): void
         return;
     }
 
-    if (!hash_equals($token['validator_hash'], hash('sha256', $validator))) {
-        // A known selector with a stale validator: the cookie has
-        // been copied. Burn the whole family.
+    $presented = hash('sha256', $validator);
+    $matches   = hash_equals($token['validator_hash'], $presented);
+
+    /*  The validator this row held a moment ago is also acceptable,
+     *  briefly.
+     *
+     *  Rotating on every use means two requests leaving one browser
+     *  together cannot both present the current validator: the
+     *  first rotates it, and the second — already in flight —
+     *  arrives holding the one it replaced. Treating that as theft
+     *  signed the user out of every device they owned and logged
+     *  them as the thief. Measured on two simultaneous requests
+     *  with one cookie.
+     *
+     *  The window is seconds, against a cookie that lives thirty
+     *  days, so a copy used later still fails: either it presents a
+     *  validator that is not the most recent one, or it presents
+     *  the previous one long after rotated_at. Both are burned, as
+     *  before.                                                    */
+    if (!$matches
+        && !empty($token['previous_validator_hash'])
+        && !empty($token['rotated_at'])
+        && hash_equals((string) $token['previous_validator_hash'], $presented)
+        && (time() - strtotime((string) $token['rotated_at'])) <= REMEMBER_ROTATION_GRACE) {
+
+        //  A concurrent request from the same browser. Sign it in,
+        //  but do NOT rotate again — the cookie the browser already
+        //  holds is the one the other request set, and replacing it
+        //  here would invalidate that.
+        if (!$token['is_active']) {
+            auth_clear_remember_token();
+            return;
+        }
+        auth_establish_session($token);
+        audit_log('auth.login_remembered', 'users', $token['user_id'],
+                  ['ip' => client_ip(), 'concurrent' => true]);
+        return;
+    }
+
+    if (!$matches) {
+        // A known selector with a stale validator, outside the
+        // rotation window: the cookie has been copied. Burn the
+        // whole family.
         try {
             db_run("DELETE FROM remember_tokens WHERE user_id = :u", [':u' => $token['user_id']]);
         } catch (Throwable $e) {
@@ -607,7 +779,14 @@ function auth_clear_remember_token(): void
             // ignore
         }
     }
-    setcookie(REMEMBER_COOKIE, '', time() - 42000, '/');
+    if (!headers_sent()) {
+        setcookie(
+            REMEMBER_COOKIE,
+            '',
+            \MyHealth\Core\Security\SecurityGuard::cookieOptions(time() - 42000, request_is_https())
+        );
+    }
+    unset($_COOKIE[REMEMBER_COOKIE]);
 }
 
 /* ─────────────────────────────────────────────────────────────
@@ -679,6 +858,139 @@ function require_login(): void
 }
 
 /**
+ * The page a role lands on.
+ *
+ * Everything here used to begin at the dashboard, which was safe
+ * while every role could read it. The Staff role cannot — that
+ * page shows the day's takings — so sending them there after a
+ * correct password would answer 403 and look like a broken
+ * account.
+ *
+ * Used by sign-in, by the two-step code page, by the root
+ * redirect and as login_safe_target()'s fallback, so there is one
+ * answer to "where does this person start".
+ */
+function default_landing_page(): string
+{
+    return current_role() === ROLE_STAFF ? 'hr/my_leave.php' : 'dashboard/index.php';
+}
+
+/**
+ * The pages the Staff role may reach.
+ *
+ * An allowlist, and that direction is the entire point. This
+ * application has around a hundred pages and most carry no role
+ * guard at all, because until now every role was trusted with the
+ * shop floor. Enumerating what to refuse would mean being right
+ * about a hundred pages today and right again about every page
+ * added afterwards.
+ *
+ * So: a short list, plus whatever declares itself public. A new
+ * page is closed to this role until somebody puts it here on
+ * purpose.
+ */
+function staff_allowed_pages(): array
+{
+    return [
+        //  Their own leave: balances, applying, their history.
+        'hr/my_leave.php',
+        //  Their own name, email and password. That page already
+        //  refuses a non-administrator who asks for anybody else's
+        //  record, so listing it here does not widen it.
+        'users/edit.php',
+        //  Their own supporting documents — a sick note they
+        //  attached. documents/view.php decides for itself who may
+        //  read which folder, and for leave documents that is the
+        //  people who decide leave plus the one person it is about,
+        //  so naming it here does not widen anything. Without it the
+        //  guard refused an employee their own medical note.
+        'documents/view.php',
+        //  The tab icon, and the way out.
+        'company-logo.php',
+        'logout.php',
+    ];
+}
+
+/**
+ * Refuse a Staff user any page outside that list.
+ *
+ * Called from the bootstrap once the session exists and before the
+ * page runs. Pages that declare themselves public never reach it,
+ * which is correct — the sign-in form has to work.
+ *
+ * The path comes from the script actually executing, resolved on
+ * disk and checked to be under the document root, rather than from
+ * REQUEST_URI — which is whatever the caller sent, and so is
+ * exactly the wrong thing to make an access decision from.
+ */
+function staff_area_guard(): void
+{
+    if (current_role() !== ROLE_STAFF) {
+        return;
+    }
+
+    $script = realpath((string) ($_SERVER['SCRIPT_FILENAME'] ?? ''));
+    $root   = realpath(PUBLIC_PATH);
+
+    //  Cannot tell which page this is, so refuse. A guard that
+    //  fails open is not a guard.
+    if ($script === false || $root === false
+        || strncmp($script, $root . DIRECTORY_SEPARATOR, strlen($root) + 1) !== 0) {
+        staff_area_refuse('');
+    }
+
+    $page = str_replace('\\', '/', substr((string) $script, strlen((string) $root) + 1));
+    if (in_array($page, staff_allowed_pages(), true)) {
+        return;
+    }
+
+    staff_area_refuse($page);
+}
+
+/** The refusal itself, so every way out of the guard matches. */
+function staff_area_refuse(string $page): void
+{
+    if ($page !== '') {
+        error_log('[SECURITY] Staff role refused ' . $page);
+    }
+    if (wants_json()) {
+        json_response([
+            'success' => false,
+            'message' => 'Your account does not have access to that part of the system.',
+        ], 403);
+    }
+    http_response_code(403);
+    include BASE_PATH . '/includes/403.php';
+    exit;
+}
+
+/**
+ * Where it is safe to send somebody once they are signed in.
+ *
+ * "Return to where you were" is the one place an application
+ * cheerfully redirects to a URL somebody else chose. require_login()
+ * stores REQUEST_URI, which is whatever was typed or linked, so by
+ * the time sign-in reads it back it is request data and not ours.
+ * A phishing page reached through a link on the real sign-in domain
+ * is far more convincing than one that is not, so nothing but a path
+ * on this site is accepted — no scheme, no host, and in particular
+ * not //evil.example, which is a URL to another site even though it
+ * looks like a path.
+ *
+ * This lived twice, once in login.php and once in verify.php, which
+ * is how one of them ends up fixed and the other does not. One copy,
+ * both callers.
+ */
+function login_safe_target(string $target): string
+{
+    return \MyHealth\Core\Security\SecurityGuard::safeRedirectPath(
+        $target,
+        default_landing_page(),
+        APP_URL
+    );
+}
+
+/**
  * Guard: require one of the given roles. Administrators always pass.
  *
  * Sends a 403 page to a browser and a 403 JSON body to a fetch, for
@@ -691,14 +1003,9 @@ function require_role(string ...$roles): void
     if (is_admin() || user_has_role(...$roles)) {
         return;
     }
-    if (wants_json()) {
-        json_response([
-            'success' => false,
-            'message' => 'You do not have permission to do that. Ask an administrator for the '
-                         . implode(' or ', $roles) . ' role.',
-        ], 403);
-    }
-    http_response_code(403);
-    include BASE_PATH . '/includes/403.php';
-    exit;
+    \MyHealth\Core\Auth\AccessControl::deny(
+        'roles:' . implode(',', $roles),
+        'You do not have permission to do that. Ask an administrator for the '
+            . implode(' or ', $roles) . ' role.'
+    );
 }

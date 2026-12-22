@@ -7,8 +7,9 @@
    #f97316, violet #8b5cf6).
 
    Self-contained: system font stack, zero external CDN fonts.
-   Explicitly sizes SVG illustrations so style.css's global
-   `svg { width: 18px; height: 18px; }` never constrains charts.
+   Explicitly overrides style.css / forms.css specificity where
+   needed so public pages stay crisp regardless of the app's
+   clinical light/dark theme tokens.
    ============================================================ */
 
 /* ─── Scoped public theme tokens ────────────────────────── */
@@ -37,6 +38,14 @@
     --pub-red-dim:    rgba(239, 68, 68, 0.14);
     --pub-max:        1240px;
 
+    /* Align app tokens inside public pages so links/forms harmonize */
+    --primary:        #29c5f0;
+    --primary-hover:  #4dd4f8;
+    --primary-ink:    #031924;
+    --ink:            #f4f7fb;
+    --ink-soft:       #94a3b8;
+    --ink-muted:      #64748b;
+
     background-color: var(--pub-bg);
     color: var(--pub-ink);
     min-height: 100vh;
@@ -45,7 +54,7 @@
     -webkit-font-smoothing: antialiased;
 }
 
-/* Ambient multi-point backdrop matching the reference mood */
+/* Ambient multi-point backdrop */
 .mh-landing {
     background-image:
         radial-gradient(900px 520px at 78% 12%, rgba(20, 148, 184, 0.18), transparent 62%),
@@ -76,10 +85,10 @@
 }
 
 /* Explicit icon sizing (overrides style.css global svg rule cleanly) */
-.mh-public svg.mh-ic      { width: 18px; height: 18px; flex-shrink: 0; }
-.mh-public svg.mh-ic--xs  { width: 14px; height: 14px; }
-.mh-public svg.mh-ic--sm  { width: 16px; height: 16px; }
-.mh-public svg.mh-ic--lg  { width: 22px; height: 22px; }
+.mh-public svg.mh-ic        { width: 18px; height: 18px; flex-shrink: 0; }
+.mh-public svg.mh-ic--xs    { width: 14px; height: 14px; }
+.mh-public svg.mh-ic--sm    { width: 16px; height: 16px; }
+.mh-public svg.mh-ic--lg    { width: 22px; height: 22px; }
 .mh-public svg.mh-chart-svg { width: 100%; height: auto; display: block; }
 .mh-public svg.mh-donut-svg { width: 112px; height: 112px; flex-shrink: 0; display: block; }
 
@@ -312,7 +321,7 @@
     font-size: 16px;
     line-height: 1.65;
     color: var(--pub-ink-soft);
-    max-width: 510px;
+    max-width: 515px;
     margin-bottom: 30px;
 }
 .mh-hero-actions {
@@ -484,7 +493,7 @@
     filter: brightness(1.16);
 }
 
-/* Vertical capsule gauges (FEFO shelf health — mirrors Tank levels aesthetic) */
+/* Vertical capsule gauges */
 .mh-gauges {
     display: grid;
     grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -569,7 +578,7 @@
     -webkit-backdrop-filter: blur(12px);
     border: 1px solid rgba(255, 255, 255, 0.12);
     box-shadow: 0 14px 36px rgba(0, 0, 0, 0.55);
-    max-width: 280px;
+    max-width: 285px;
 }
 .mh-float-badge--top {
     top: -6px;
@@ -622,7 +631,7 @@
     text-align: right;
 }
 .mh-sample-note--deck {
-    margin-top: 26px;
+    margin-top: 28px;
 }
 
 /* ─── 4-Column Highlight Strip ──────────────────────────── */
@@ -672,7 +681,7 @@
 }
 .mh-section-head {
     text-align: center;
-    max-width: 660px;
+    max-width: 680px;
     margin: 0 auto 52px;
 }
 .mh-section-title {
@@ -689,7 +698,7 @@
     line-height: 1.6;
 }
 
-/* Feature cards (3x2 grid — matches peek at bottom of Screenshot 1) */
+/* Feature cards (3x2 grid) */
 .mh-feature-grid {
     display: grid;
     grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -859,7 +868,7 @@
 .mh-cta-box p {
     font-size: 15.5px;
     color: var(--pub-ink-soft);
-    max-width: 560px;
+    max-width: 580px;
     margin: 0 auto 28px;
 }
 .mh-cta-actions {
@@ -899,7 +908,7 @@
 
 /* ═══════════════════════════════════════════════════════════
    3-COLUMN AUTH SHOWCASE (login.php & signup.php)
-   Mirrors Screenshot 2: Analytics Left · Auth Center · Deck Right
+   Analytics Left · Auth Center · Clinical Deck Right
    ═══════════════════════════════════════════════════════════ */
 .mh-auth-topbar {
     width: 100%;
@@ -966,7 +975,7 @@
     color: var(--pub-ink-soft);
     line-height: 1.5;
     margin-bottom: 18px;
-    max-width: 380px;
+    max-width: 390px;
 }
 .mh-showcase-left .mh-viz-card + .mh-viz-card {
     margin-top: 12px;
@@ -1049,13 +1058,20 @@
     margin-bottom: 22px;
     line-height: 1.5;
 }
+html[data-theme="dark"] .mh-auth-card .form-control,
 .mh-auth-card .form-control {
-    background: rgba(9, 13, 23, 0.9);
+    background: rgba(9, 13, 23, 0.92);
     border-color: rgba(255, 255, 255, 0.11);
+    color: var(--pub-ink);
     padding: 11px 14px;
     font-size: 13.5px;
     border-radius: 10px;
 }
+html[data-theme="dark"] .mh-auth-card .form-control::placeholder,
+.mh-auth-card .form-control::placeholder {
+    color: #556277;
+}
+html[data-theme="dark"] .mh-auth-card .form-control:focus,
 .mh-auth-card .form-control:focus {
     border-color: var(--pub-cyan);
     box-shadow: 0 0 0 3px rgba(41, 197, 240, 0.22);
@@ -1080,9 +1096,11 @@
     font-weight: 700;
     background: linear-gradient(180deg, #35cef7 0%, #22b8e4 100%);
     color: #031924;
+    border-color: transparent;
     box-shadow: 0 8px 24px rgba(41, 197, 240, 0.25);
 }
 .mh-auth-card .btn-primary:hover {
+    background: linear-gradient(180deg, #4dd4f8 0%, #29c5f0 100%);
     box-shadow: 0 12px 30px rgba(41, 197, 240, 0.36);
 }
 .mh-auth-card .alert {
@@ -1126,7 +1144,7 @@
     display: flex;
     flex-direction: column;
     gap: 10px;
-    margin: 16px 0 22px;
+    margin: 14px 0 20px;
 }
 .mh-access-steps li {
     display: flex;
@@ -1163,14 +1181,14 @@
 .mh-role-chips {
     display: flex;
     flex-wrap: wrap;
-    gap: 7px;
-    margin-bottom: 20px;
+    gap: 6px;
+    margin-bottom: 18px;
     justify-content: center;
 }
 .mh-role-chip {
     font-size: 11px;
     font-weight: 600;
-    padding: 4px 10px;
+    padding: 4px 9px;
     border-radius: 999px;
     background: rgba(255, 255, 255, 0.04);
     border: 1px solid var(--pub-border);

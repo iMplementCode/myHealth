@@ -249,7 +249,6 @@ if (wants_export()) {
     ]);
 }
 
-
 $pageTitle    = 'Fixed Assets';
 $pageSubtitle = 'What the business owns and uses, as at ' . fmt_date($asOf, 'd F Y');
 $pageStyles   = ['forms.css', 'dashboard.css', 'finance.css'];
@@ -307,17 +306,6 @@ require __DIR__ . '/../../includes/header.php';
         </button>
     </div>
 </div>
-
-<p class="form-hint u-pad">
-    <strong>Fixed assets</strong> are the things the business owns to work with rather
-    than to sell — furniture, computers, tools, vehicles. Stock is not here: it is
-    bought to sell and has its <a href="<?= e(url('reports/stock_value.php')) ?>">own
-    valuation</a>. Each item is carried at <strong>cost less depreciation</strong>,
-    written down evenly over the working life you give it, so the register keeps
-    telling the truth without anybody maintaining it. The book value is what the
-    <a href="<?= e(url('finance/position.php?date=' . $asOf)) ?>">daily position</a>
-    adds to total assets.
-</p>
 
 <?php if ($byCat): ?>
     <div class="panel">
@@ -458,17 +446,6 @@ require __DIR__ . '/../../includes/header.php';
     </div>
 </div>
 
-<p class="form-hint u-pad">
-    <strong>Straight line</strong>: cost less what it will be worth at the end,
-    divided evenly across the months of its working life. A laptop at
-    <?= e(money(120000)) ?> over three years loses <?= e(money(120000 / 36)) ?> a
-    month and reaches nil. Nothing is written below its end value, and
-    <strong>land is never written down at all</strong>. Depreciation is not a
-    payment and never touches the cash book — it is the cost of using a thing up,
-    and it is recomputed from the dates every time this page is opened rather
-    than being posted anywhere.
-</p>
-
 <!-- Add / edit -->
 <template id="tplAssetForm">
     <form method="POST" action="<?= e(url('finance/assets.php')) ?>" data-ajax>
@@ -525,11 +502,7 @@ require __DIR__ . '/../../includes/header.php';
                        style="max-width: 140px;">
                 <span class="cell-muted">months</span>
             </div>
-            <span class="form-hint">
-                Prefilled from the kind of thing it is; change it if this one will
-                last longer or shorter. <strong>Zero means never written down</strong> —
-                land, and nothing else.
-            </span>
+            <span class="form-hint">Prefilled from the kind of thing it is; change it if this one will last longer or shorter.</span>
         </div>
 
         <div class="form-grid-2">
@@ -579,10 +552,7 @@ require __DIR__ . '/../../includes/header.php';
         <input type="hidden" name="_action" value="dispose">
         <input type="hidden" name="asset_id" value="">
 
-        <p class="form-hint">
-            It stops counting towards the business's assets from this date. The record
-            stays — what was owned last March is a question somebody will ask.
-        </p>
+        <p class="form-hint">It stops counting towards the business's assets from this date.</p>
 
         <div class="form-grid-2">
             <div class="form-group">

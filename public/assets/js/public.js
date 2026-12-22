@@ -35,7 +35,7 @@
     }
 
     /* ── Auth showcase: workflow step pills highlight deck ── */
-    const deck = document.querySelector('[data-doc-deck]');
+    const deck  = document.querySelector('[data-doc-deck]');
     const pills = document.querySelectorAll('[data-deck-step]');
     if (deck && pills.length) {
         const layers = deck.querySelectorAll('[data-deck-layer]');

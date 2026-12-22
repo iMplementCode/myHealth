@@ -60,7 +60,7 @@ if ($user && function_exists('notifications_scan_if_due')) {
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <meta name="theme-color" content="#0a0b10">
+    <meta name="theme-color" content="#0f766e">
     <title><?= e($pageTitle) ?> · <?= e(APP_NAME) ?></title>
 
     <?php /*  The tab icon, which was the company's own logo all
@@ -77,9 +77,9 @@ if ($user && function_exists('notifications_scan_if_due')) {
         <link rel="icon" href="<?= e($favicon) ?>">
         <link rel="apple-touch-icon" href="<?= e($favicon) ?>">
     <?php endif; ?>
-    <!-- Theme bootstrap: must run before first paint to avoid a
-         flash of the wrong theme. Data-only, no page logic. -->
-    <script nonce="<?= csp_nonce() ?>">(function(){try{var t=localStorage.getItem('erp-theme');if(t==='light'){document.documentElement.setAttribute('data-theme','light');}}catch(e){}})();</script>
+    <!-- Theme & sidebar bootstrap: clinical light is default; apply night-shift dark
+         and collapsed desktop sidebar before first paint when saved. -->
+    <script nonce="<?= csp_nonce() ?>">(function(){try{var t=localStorage.getItem('myhealth-theme');if(t==='dark'){document.documentElement.setAttribute('data-theme','dark');}if(localStorage.getItem('myhealth-sidebar')==='collapsed'){document.documentElement.classList.add('sidebar-collapsed');}}catch(e){}})();</script>
     <link rel="stylesheet" href="<?= e(asset('assets/css/style.css')) ?>">
     <?php foreach ($pageStyles as $style): ?>
         <link rel="stylesheet" href="<?= e(asset('assets/css/' . $style)) ?>">

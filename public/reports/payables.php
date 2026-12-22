@@ -276,23 +276,8 @@ require __DIR__ . '/../../includes/header.php';
     </div>
 </div>
 
-<p class="form-hint u-pad">
-    <strong>Owed = received − returned − paid</strong>, order by order. Age runs
-    from the most recent delivery on the order, not from the order date, because
-    that is when the debt was actually incurred. Goods sent back on a
-    <a href="<?= e(url('modules/purchasing/list_debit_notes.php')) ?>">debit note</a>
-    come off what is owed the moment the note is raised — that is when the stock
-    leaves the shelf, and you do not owe for goods you no longer hold. An order
-    paid ahead of delivery is not a debt at all — it is a prepayment, and it is
-    listed below.
-</p>
 <?php else: ?>
-    <p class="form-hint u-pad">
-        Money already paid to suppliers with no goods against it yet — the
-        <strong>Supplier prepayments</strong> figure on the daily position, order
-        by order. <a href="<?= e(url('reports/payables.php?as_of=' . $asOf)) ?>">See
-        what is owed to suppliers instead</a>.
-    </p>
+    
 <?php endif; ?>
 
 <?php // ── Supplier prepayments ──────────────────────────────
@@ -370,16 +355,5 @@ require __DIR__ . '/../../includes/header.php';
         </table>
     </div>
 </div>
-
-<p class="form-hint u-pad">
-    <strong>Prepaid = paid − goods received</strong>, order by order, where that
-    is positive. "Goods in" is the value of the goods received notes against the
-    order, not the order's own total: pay 100,000 against a 100,000 order and
-    you are still prepaid 60,000 until 100,000 of goods have been booked in.
-    <strong>An order reading "nothing received" when the stock is on your shelf
-    means the goods received note was never raised</strong> — that is the usual
-    reason this figure looks larger than it should, and raising the note clears
-    it.
-</p>
 
 <?php require __DIR__ . '/../../includes/footer.php'; ?>

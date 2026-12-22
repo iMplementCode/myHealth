@@ -30,7 +30,7 @@ require_once __DIR__ . '/../../../includes/stocktake.php';
 require_once __DIR__ . '/../../../includes/documents.php';
 require_once __DIR__ . '/../../../includes/cashbook.php';
 require_once __DIR__ . '/../../../includes/export.php';
-require_role(ROLE_MANAGER);
+require_role(ROLE_MANAGER, ROLE_PHARMACIST);
 require_tables('stock_counts', 'stock_count_items', 'inventory_transactions');
 
 $countId = input_int($_GET, 'id');
@@ -711,11 +711,7 @@ $baseQuery = array_filter([
                 <option value="category">One category</option>
                 <option value="all">Everything active</option>
             </select>
-            <p class="form-hint">
-                Counting everything at once is how a stock take never gets finished. A short
-                sheet counted often beats a long one counted never — and the low and
-                fast-moving lines are where being wrong actually costs a sale.
-            </p>
+            <p class="form-hint">Counting everything at once is how a stock take never gets finished.</p>
         </div>
 
         <div class="form-group" data-stk-category hidden>

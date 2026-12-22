@@ -8,57 +8,74 @@ if (PHP_SAPI !== 'cli' && !defined('APP_BOOTSTRAPPED')) {
     exit;
 }
 
-
 /**
  * ============================================================
- *  Layout — Sidebar
+ *  Layout — Clinical Sidebar
  * ------------------------------------------------------------
- *  Data-driven from includes/navigation.php. Included by
- *  header.php. Never included directly.
+ *  Data-driven from includes/navigation.php. Renders grouped
+ *  clinical, pharmacy stock, compliance and administration
+ *  sections with the myHealth medical cross identity.
  * ============================================================
  */
 if (!defined('BASE_PATH')) {
     exit;
 }
+
+$brandParts = preg_match('/^(.+?)([A-Z].*)$/', APP_NAME, $m)
+    ? [$m[1], $m[2]]
+    : [APP_NAME, ''];
+$lastSection = null;
 ?>
 <aside class="sidebar" id="sidebar">
     <div class="sidebar-brand">
-        <a href="<?= e(url('dashboard/index.php')) ?>" class="brand-link">
-            <span class="brand-mark">mH</span>
-            <span class="brand-text">iMplement<span class="brand-accent">ERP</span></span>
+        <a href="<?= e(url('dashboard/index.php')) ?>" class="brand-link" title="<?= e(APP_NAME) ?> — Pharmacy &amp; Hospital">
+            <span class="brand-mark" aria-hidden="true"><?= icon('medical-cross') ?></span>
+            <span class="brand-stack">
+                <span class="brand-text"><?= e($brandParts[0]) ?><span class="brand-accent"><?= e($brandParts[1]) ?></span></span>
+                <span class="brand-sub">Pharmacy &amp; Hospital</span>
+            </span>
         </a>
+        <button type="button" class="sidebar-collapse-btn" data-sidebar-collapse
+                title="Collapse sidebar" aria-label="Collapse sidebar" aria-expanded="true">
+            <?= icon('chevron-left') ?>
+        </button>
     </div>
 
     <nav class="sidebar-nav" aria-label="Main navigation">
         <?php foreach (nav_items() as $item): ?>
+            <?php
+            $sec = $item['section'] ?? null;
+            if ($sec !== null && $sec !== $lastSection):
+                $lastSection = $sec;
+            ?>
+                <div class="nav-section"><?= e($sec) ?></div>
+            <?php endif; ?>
+
+            <?php
+            $icClass = 'nav-ic' . (!empty($item['accent']) ? ' nav-ic--' . $item['accent'] : '');
+            ?>
             <?php if (empty($item['children'])): ?>
                 <a href="<?= e(url($item['href'])) ?>"
+                   title="<?= e($item['label']) ?>"
                    class="nav-link <?= nav_is_active($item['href']) ? 'is-active' : '' ?>">
-                    <?= icon($item['icon'], 'nav-ic') ?>
+                    <?= icon($item['icon'], $icClass) ?>
                     <span><?= e($item['label']) ?></span>
                 </a>
             <?php else: ?>
                 <div class="nav-group <?= nav_group_active($item) ? 'is-open' : '' ?>" data-nav-group>
-                    <button type="button" class="nav-link nav-toggle" data-nav-toggle>
-                        <?= icon($item['icon'], 'nav-ic') ?>
+                    <button type="button" class="nav-link nav-toggle" data-nav-toggle title="<?= e($item['label']) ?>">
+                        <?= icon($item['icon'], $icClass) ?>
                         <span><?= e($item['label']) ?></span>
                         <?= icon('chevron', 'nav-caret') ?>
                     </button>
                     <div class="nav-sub">
                         <div class="nav-sub-inner">
-                            <?php // Children carry their own roles too. A group can be
-                                  // open to managers while one entry inside it is not,
-                                  // and the menu should say so rather than offering a
-                                  // link that answers 403. ?>
                             <?php foreach ($item['children'] as $child): ?>
                                 <?php if (!nav_can_see($child)) { continue; } ?>
                                 <a href="<?= e(url($child['href'])) ?>"
+                                   title="<?= e($child['label']) ?>"
                                    class="nav-sub-link <?= nav_is_active($child['href']) ? 'is-active' : '' ?>">
-                                    <?php // Nine text links in a column read as a wall;
-                                          // an icon gives each one something to aim at.
-                                          // 'box' is icon()'s own fallback, so a child
-                                          // added without one still lines up. ?>
-                                    <?= icon($child['icon'] ?? 'box', 'nav-sub-ic') ?>
+                                    <?= icon($child['icon'] ?? 'pill', 'nav-sub-ic') ?>
                                     <span><?= e($child['label']) ?></span>
                                 </a>
                             <?php endforeach; ?>
@@ -70,10 +87,15 @@ if (!defined('BASE_PATH')) {
     </nav>
 
     <div class="sidebar-foot">
-        <a href="<?= e(url('logout.php')) ?>" class="nav-link nav-link--muted">
-            <?= icon('logout', 'nav-ic') ?>
-            <span>Sign out</span>
-        </a>
+        <form method="POST" action="<?= e(url('logout.php')) ?>" style="margin:0;">
+            <?= csrf_field() ?>
+            <button type="submit" class="nav-link nav-link--muted"
+                    style="width:100%; border:0; background:none; text-align:left; cursor:pointer; font:inherit;"
+                    title="Sign out">
+                <?= icon('logout', 'nav-ic') ?>
+                <span>Sign out</span>
+            </button>
+        </form>
     </div>
 </aside>
 <div class="sidebar-backdrop" data-sidebar-close></div>

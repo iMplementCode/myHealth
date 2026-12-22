@@ -86,24 +86,29 @@ function store_uploaded_images(array $files, string $folder = 'products'): array
             $errors[] = "$label is larger than 5 MB.";
             continue;
         }
-        // Only trust a file the server itself identifies as an image,
-        // and only one that really came in through an upload.
+        // Only trust a file the server itself identifies as an image
+        // with valid pixel dimensions, and only from a real HTTP upload.
         if (!is_uploaded_file($files['tmp_name'][$i])) {
             $errors[] = "$label was not a valid upload.";
             continue;
         }
-        $mime = $finfo->file($files['tmp_name'][$i]) ?: '';
-        if (!isset(IMAGE_MIME_TYPES[$mime])) {
-            $errors[] = "$label must be a JPEG, PNG, WebP or GIF.";
+        $check = \MyHealth\Core\Security\SecurityGuard::validateImageFile(
+            $files['tmp_name'][$i],
+            IMAGE_MAX_BYTES,
+            IMAGE_MIME_TYPES
+        );
+        if (!$check['ok']) {
+            $errors[] = "$label: " . ($check['error'] ?? 'must be a JPEG, PNG, WebP or GIF.');
             continue;
         }
 
-        // The stored name is generated, never taken from user input.
-        $filename = uniqid('img_', true) . '.' . IMAGE_MIME_TYPES[$mime];
+        // Cryptographically random stored name — never user-supplied or timestamp-predictable.
+        $filename = 'img_' . \MyHealth\Core\Security\SecurityGuard::secureRandomToken(16) . '.' . $check['ext'];
         if (!move_uploaded_file($files['tmp_name'][$i], $dir . $filename)) {
             $errors[] = "$label: " . (upload_dir_problem($dir) ?? "could not be saved to $dir.");
             continue;
         }
+        @chmod($dir . $filename, 0640);
 
         $uploaded[] = [
             'url'      => rtrim(UPLOAD_URL, '/') . '/' . $folder . '/' . $filename,
@@ -144,9 +149,13 @@ function store_uploaded_document(array $file, string $folder = 'documents'): arr
         return ['file' => null, 'error' => 'That was not a valid upload.'];
     }
 
-    $mime = (new finfo(FILEINFO_MIME_TYPE))->file($file['tmp_name']) ?: '';
-    if (!isset(DOCUMENT_MIME_TYPES[$mime])) {
-        return ['file' => null, 'error' => 'Attach a JPEG, PNG, WebP, GIF or PDF.'];
+    $check = \MyHealth\Core\Security\SecurityGuard::validateDocumentFile(
+        $file['tmp_name'],
+        IMAGE_MAX_BYTES,
+        DOCUMENT_MIME_TYPES
+    );
+    if (!$check['ok']) {
+        return ['file' => null, 'error' => $check['error'] ?? 'Attach a JPEG, PNG, WebP, GIF or PDF.'];
     }
 
     $folder = preg_replace('/[^a-z0-9_-]/i', '', $folder) ?: 'documents';
@@ -155,11 +164,12 @@ function store_uploaded_document(array $file, string $folder = 'documents'): arr
         return ['file' => null, 'error' => $why];
     }
 
-    $filename = uniqid('doc_', true) . '.' . DOCUMENT_MIME_TYPES[$mime];
+    $filename = 'doc_' . \MyHealth\Core\Security\SecurityGuard::secureRandomToken(16) . '.' . $check['ext'];
     if (!move_uploaded_file($file['tmp_name'], $dir . $filename)) {
         return ['file' => null, 'error' =>
             upload_dir_problem($dir) ?? 'The file could not be saved to ' . $dir . '.'];
     }
+    @chmod($dir . $filename, 0640);
 
     return [
         'file'  => [
@@ -237,17 +247,42 @@ function upload_dir_problem(string $dir): ?string
     $dir    = rtrim($dir, '/\\') . '/';
     $parent = dirname(rtrim($dir, '/\\'));
 
+    $me = function_exists('posix_geteuid') && function_exists('posix_getpwuid')
+        ? (@posix_getpwuid(posix_geteuid())['name'] ?? 'the web server') : 'the web server';
+
+    $ownerOf = static function (string $path): ?string {
+        if (!function_exists('posix_getpwuid')) {
+            return null;
+        }
+        $st = @stat($path);
+        if (!$st) {
+            return null;
+        }
+        return (string) (@posix_getpwuid($st['uid'])['name'] ?? $st['uid']);
+    };
+
+    $fixHint = static function (string $path) use ($me, $ownerOf): string {
+        $owner = $ownerOf($path);
+        $clean = rtrim($path, '/\\');
+        if ($owner !== null && $owner !== $me && $me !== 'the web server') {
+            return "It is owned by $owner, while the web server runs as $me (so chmod 775 alone will not grant write access). "
+                 . "Run: setfacl -R -m u:$me:rwx $clean && setfacl -R -d -m u:$me:rwx $clean  "
+                 . "(or: sudo chown -R $me:$me $clean)";
+        }
+        return "Run: chmod 775 $clean";
+    };
+
     if (!is_dir($dir)) {
         if (!is_dir($parent)) {
             return "The uploads folder is missing entirely ($parent). "
-                 . "Create it and give the web server permission to write to it.";
+                 . "Create it and give the web server ($me) permission to write to it.";
         }
         if (!is_writable($parent)) {
-            return "The web server cannot create $dir because it cannot write to $parent. "
-                 . "Run: chmod 775 " . $parent;
+            return "The web server ($me) cannot create $dir because it cannot write to $parent. "
+                 . $fixHint($parent);
         }
         if (!@mkdir($dir, 0775, true) && !is_dir($dir)) {
-            return "Could not create $dir. Check the permissions on $parent.";
+            return "Could not create $dir. " . $fixHint($parent);
         }
     }
 
@@ -258,14 +293,7 @@ function upload_dir_problem(string $dir): ?string
     }
 
     if (!is_writable($dir)) {
-        $owner = function_exists('posix_getpwuid') && ($st = @stat($dir))
-            ? (@posix_getpwuid($st['uid'])['name'] ?? $st['uid']) : null;
-        $me = function_exists('posix_geteuid') && function_exists('posix_getpwuid')
-            ? (@posix_getpwuid(posix_geteuid())['name'] ?? 'the web server') : 'the web server';
-
-        return "The folder $dir is not writable by $me"
-             . ($owner !== null ? " — it belongs to $owner" : '')
-             . ". Run: chmod 775 " . rtrim($dir, '/') . ($owner !== null ? "  (or chown it to $me)" : '');
+        return "The folder $dir is not writable by $me. " . $fixHint($dir);
     }
 
     // A full disk fails the same way and needs saying differently.
@@ -278,24 +306,27 @@ function upload_dir_problem(string $dir): ?string
 }
 
 /**
- * The link to a private uploaded document.
+ * Reduce a stored document path to the "folder/name" the private
+ * document endpoint speaks in.
  *
- * Payment slips and the like are no longer served off the disk by
- * the web server — see public/documents/view.php for why — so a
- * stored proof_url is not a URL anybody can follow any more. This
- * turns whatever is on the row into a link through the endpoint
- * that checks for a session first.
+ * What is actually in the database is not one shape, after several
+ * years of the application: an absolute URL from when UPLOAD_URL
+ * was baked in, a rooted "/uploads/payments/doc_x.pdf", or a bare
+ * "payments/doc_x.pdf". All of them reduce to the last two
+ * segments, which is all the endpoint wants.
  *
- * It takes what is actually in the database, which after several
- * years of the application is not one shape: an absolute URL from
- * when UPLOAD_URL was baked in, or a bare "payments/doc_x.pdf".
- * Both reduce to the last two segments, which is all the endpoint
- * wants.
+ * This is the ONE place that reduction happens. It used to be
+ * inline in private_document_url() while public/documents/view.php
+ * decided ownership with its own LIKE '%/leave/<name>' — and that
+ * pattern needs a slash before the folder, which the bare shape
+ * has not got. So the link rendered, the employee clicked it, and
+ * their own sick note came back 404. Two readings of one format is
+ * the bug; one function is the fix.
  *
  * @param  ?string $stored  proof_url / agreement_url as recorded
- * @return ?string          a URL to follow, or null if there is no document
+ * @return ?string          "folder/name", or null if there is no document
  */
-function private_document_url(?string $stored, bool $download = false): ?string
+function private_document_ref(?string $stored): ?string
 {
     $stored = trim((string) $stored);
     if ($stored === '') {
@@ -312,6 +343,24 @@ function private_document_url(?string $stored, bool $download = false): ?string
     }
     $name   = array_pop($parts);
     $folder = array_pop($parts);
+
+    return $folder . '/' . $name;
+}
+
+/**
+ * The link to a private uploaded document.
+ *
+ * @param  ?string $stored  proof_url / agreement_url as recorded
+ * @return ?string          a URL to follow, or null if there is no document
+ */
+function private_document_url(?string $stored, bool $download = false): ?string
+{
+    $ref = private_document_ref($stored);
+    if ($ref === null) {
+        return null;
+    }
+
+    [$folder, $name] = explode('/', $ref, 2);
 
     return url('documents/view.php?f=' . rawurlencode($folder) . '/' . rawurlencode($name)
         . ($download ? '&dl=1' : ''));

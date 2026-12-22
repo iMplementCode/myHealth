@@ -276,7 +276,7 @@ $baseQuery = array_filter(['q' => $search], fn($v) => $v !== '');
             </div>
             <div class="form-group">
                 <label class="form-label">Slug <span class="opt">(auto if blank)</span></label>
-                <input type="text" name="slug" class="form-control" maxlength="100" placeholder="cctv-cameras">
+                <input type="text" name="slug" class="form-control" maxlength="100" placeholder="antibiotics">
             </div>
         </div>
 

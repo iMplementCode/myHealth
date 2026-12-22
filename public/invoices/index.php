@@ -11,7 +11,7 @@
 
 require_once __DIR__ . '/../../includes/bootstrap.php';
 require_once __DIR__ . '/../../includes/export.php';
-require_login();
+\MyHealth\Core\Auth\AccessControl::requireCapability(\MyHealth\Core\Auth\AccessControl::CAP_BILLING);
 require_once __DIR__ . '/../../includes/workflow.php';
 require_once __DIR__ . '/../../includes/cashbook.php';
 require_tables('invoices', 'invoice_items');
@@ -135,36 +135,47 @@ if (wants_export()) {
                LEFT JOIN customers c ON c.customer_id = i.customer_id
                LEFT JOIN proforma_invoices pi ON pi.pi_id = i.pi_id
                $whereSql
-              ORDER BY i.issue_date DESC, i.invoice_id DESC",
+              ORDER BY i.issue_date DESC, i.invoice_id DESC
+              LIMIT " . (EXPORT_ROW_CAP + 1),
             $params
         ),
         'total' => true,
     ]]);
 }
 
-$total = (int) db_value(
-    "SELECT COUNT(*) FROM invoices i LEFT JOIN customers c ON c.customer_id = i.customer_id $whereSql",
+/*  The count and both totals in one pass.
+ *
+ *  These were three statements with the same FROM and the same
+ *  WHERE, differing only in what they added up — so the filter ran
+ *  three times over the same rows. That is free on a short list and
+ *  it is not free on a search: the predicate is LOWER(...) LIKE
+ *  '%...%' across invoices and customers, which no index helps, and
+ *  on 100,000 invoices each pass cost about 105 ms.
+ *
+ *  FILTER keeps the two definitions exactly as they were. The count
+ *  is of everything matching, because it paginates the rows below
+ *  and those are not status-filtered; the money columns exclude
+ *  cancelled and draft, because neither is money anybody expects.
+ *
+ *  GREATEST stays for the same reason as before: a negative balance
+ *  is a refund owed to the customer, not a receivable, and letting
+ *  it in would understate what is outstanding.
+ */
+$figures = db_one(
+    "SELECT COUNT(*) AS n,
+            COALESCE(SUM(i.total_amount)
+                     FILTER (WHERE i.status NOT IN ('cancelled','draft')), 0) AS value,
+            COALESCE(SUM(GREATEST(i.balance_due, 0))
+                     FILTER (WHERE i.status NOT IN ('cancelled','draft')), 0) AS outstanding
+       FROM invoices i LEFT JOIN customers c ON c.customer_id = i.customer_id
+     $whereSql",
     $params
-);
-$pg = paginate($total, $perPage);
+) ?: ['n' => 0, 'value' => 0, 'outstanding' => 0];
 
-// Value of the whole filtered set (not just the current page), so the
-// figures here reconcile with the dashboard's sales cards.
-$filteredValue = (float) db_value(
-    "SELECT COALESCE(SUM(i.total_amount),0)
-     FROM invoices i LEFT JOIN customers c ON c.customer_id = i.customer_id
-     $whereSql" . ($whereSql ? ' AND' : ' WHERE') . " i.status NOT IN ('cancelled','draft')",
-    $params
-);
-
-// GREATEST, because a negative balance is a refund we owe, not a
-// receivable — adding it in would understate what is outstanding.
-$filteredOutstanding = (float) db_value(
-    "SELECT COALESCE(SUM(GREATEST(i.balance_due, 0)),0)
-     FROM invoices i LEFT JOIN customers c ON c.customer_id = i.customer_id
-     $whereSql" . ($whereSql ? ' AND' : ' WHERE') . " i.status NOT IN ('cancelled','draft')",
-    $params
-);
+$total               = (int) $figures['n'];
+$pg                  = paginate($total, $perPage);
+$filteredValue       = (float) $figures['value'];
+$filteredOutstanding = (float) $figures['outstanding'];
 
 $invoices = db_all(
     "SELECT i.*, pi.pi_number,
@@ -522,10 +533,7 @@ $presets = [
                     </option>
                 <?php endforeach; ?>
             </select>
-            <p class="form-hint">
-                No new money moves: the cash arrived when the advance was received.
-                An advance can only settle its own customer's invoices.
-            </p>
+            <p class="form-hint">No new money moves: the cash arrived when the advance was received.</p>
         </div>
 
         <div class="form-group">

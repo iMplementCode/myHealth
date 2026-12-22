@@ -4,12 +4,13 @@
  * ============================================================
  *  Application Entry Point & Public Landing Page
  * ------------------------------------------------------------
- *  Authenticated staff go straight to the dashboard. Visitors
- *  without a session see the myHealth overview, with clear
- *  paths to sign in or request facility access.
+ *  Authenticated staff go straight to their role's landing
+ *  page. Visitors without a session see the myHealth Hospital
+ *  & Pharmacy overview, with direct paths to sign in or
+ *  request staff access.
  *
- *  All figures displayed in the preview panels are illustrative
- *  samples — no database rows are queried on this page.
+ *  All figures shown in preview panels are illustrative
+ *  samples — no tenant database rows are queried here.
  * ============================================================
  */
 
@@ -19,7 +20,7 @@ require_once __DIR__ . '/../includes/bootstrap.php';
 require_once __DIR__ . '/../includes/public_ui.php';
 
 if (auth_check()) {
-    redirect('dashboard/index.php');
+    redirect(default_landing_page());
 }
 
 $year = date('Y');
@@ -31,8 +32,9 @@ $year = date('Y');
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="theme-color" content="#060911">
-    <meta name="description" content="myHealth — Pharmacy and hospital management platform for FEFO batch dispensing, patient records, procurement, and audited clinical finance.">
+    <meta name="description" content="myHealth — Complete hospital and pharmacy management platform for OPD triage, IPD wards, laboratory, FEFO dispensing, SHA claims and IFRS accounting.">
     <title><?= e(APP_NAME) ?> · Hospital &amp; Pharmacy Management System</title>
+    <?= public_favicon_tag() ?>
     <link rel="stylesheet" href="<?= e(asset('assets/css/style.css')) ?>">
     <link rel="stylesheet" href="<?= e(asset('assets/css/public.css')) ?>">
 </head>
@@ -79,15 +81,14 @@ $year = date('Y');
                         </h1>
 
                         <p class="mh-hero-lead">
-                            Built for modern pharmacies and growing hospitals: FEFO batch-tracked
-                            dispensing, patient allergy &amp; visit records, counter billing across
-                            M-Pesa, card, cash and bank, supplier procurement, and audit-ready
-                            financial reports.
+                            Built for modern hospitals, clinics and pharmacies: OPD triage and
+                            appointments, IPD wards and beds, clinical laboratory, FEFO batch
+                            dispensing, SHA insurance claims, HR and IFRS financial statements.
                         </p>
 
                         <div class="mh-hero-actions">
                             <a href="<?= e(url('login.php')) ?>" class="mh-btn mh-btn--primary">
-                                <span>Sign in to clinic dashboard</span>
+                                <span>Sign in to clinical portal</span>
                                 <?= public_icon('arrow-right', 'mh-ic mh-ic--sm') ?>
                             </a>
                             <a href="#features" class="mh-btn mh-btn--outline">Explore features</a>
@@ -96,48 +97,48 @@ $year = date('Y');
                         <ul class="mh-hero-trust">
                             <li>
                                 <span class="mh-trust-check"><?= public_icon('check', 'mh-ic mh-ic--xs') ?></span>
-                                <span>FEFO batch &amp; expiry control</span>
+                                <span>OPD, IPD wards &amp; laboratory</span>
                             </li>
                             <li>
                                 <span class="mh-trust-check"><?= public_icon('check', 'mh-ic mh-ic--xs') ?></span>
-                                <span>Allergy-aware counter dispensing</span>
+                                <span>FEFO batch &amp; allergy safety</span>
                             </li>
                             <li>
                                 <span class="mh-trust-check"><?= public_icon('check', 'mh-ic mh-ic--xs') ?></span>
-                                <span>Audited books &amp; daily backups</span>
+                                <span>SHA claims &amp; IFRS books</span>
                             </li>
                         </ul>
                     </div>
 
-                    <!-- Stylized Dashboard Preview Window -->
-                    <div class="mh-preview-wrap" aria-label="Sample myHealth dashboard preview">
+                    <!-- Stylized Hospital Dashboard Preview Window -->
+                    <div class="mh-preview-wrap" aria-label="Sample myHealth hospital dashboard preview">
                         <div class="mh-float-badge mh-float-badge--top">
                             <span class="mh-float-ic mh-float-ic--cyan"><?= public_icon('pill', 'mh-ic mh-ic--sm') ?></span>
                             <div>
-                                <strong class="mh-float-title">FEFO batch allocated</strong>
-                                <span class="mh-float-sub">Amoxicillin 500mg &middot; Exp Oct 2027 &middot; 48 left</span>
+                                <strong class="mh-float-title">FEFO batch &amp; Rx verified</strong>
+                                <span class="mh-float-sub">Lot AMX-24B &middot; Exp Oct 2027 &middot; allergy safe</span>
                             </div>
                         </div>
 
                         <div class="mh-preview-window">
                             <div class="mh-window-chrome">
                                 <span class="mh-window-dots" aria-hidden="true"><span></span><span></span><span></span></span>
-                                <span class="mh-window-title">Dashboard &middot; Main Facility</span>
+                                <span class="mh-window-title">Dashboard &middot; Main Hospital</span>
                             </div>
 
                             <div class="mh-kpi-row">
                                 <div class="mh-kpi-card">
-                                    <span class="mh-kpi-label">Dispensary sales &middot; Dec</span>
-                                    <strong class="mh-kpi-value">KES 3.42M</strong>
-                                    <span class="mh-kpi-delta mh-kpi-delta--up">&#9650; 11.4% vs Nov</span>
+                                    <span class="mh-kpi-label">Facility revenue &middot; Dec</span>
+                                    <strong class="mh-kpi-value">KES 4.92M</strong>
+                                    <span class="mh-kpi-delta mh-kpi-delta--up">&#9650; 10.3% vs Nov</span>
                                 </div>
                                 <div class="mh-kpi-card">
-                                    <span class="mh-kpi-label">Prescriptions &middot; Dec</span>
-                                    <strong class="mh-kpi-value">1,840</strong>
-                                    <span class="mh-kpi-delta mh-kpi-delta--up">&#9650; 8.2% vs Nov</span>
+                                    <span class="mh-kpi-label">Patient visits &middot; Dec</span>
+                                    <strong class="mh-kpi-value">2,480</strong>
+                                    <span class="mh-kpi-delta mh-kpi-delta--up">&#9650; 8.4% vs Nov</span>
                                 </div>
                                 <div class="mh-kpi-card">
-                                    <span class="mh-kpi-label">Batch stock value</span>
+                                    <span class="mh-kpi-label">Pharmacy stock</span>
                                     <strong class="mh-kpi-value">KES 5.18M</strong>
                                     <span class="mh-kpi-delta mh-kpi-delta--warn">142 batches &middot; 3 expiring</span>
                                 </div>
@@ -147,43 +148,43 @@ $year = date('Y');
                                 <div class="mh-viz-card">
                                     <div class="mh-viz-head">
                                         <div>
-                                            <h2 class="mh-viz-title">Sales vs Purchases</h2>
+                                            <h2 class="mh-viz-title">Revenue vs Procurement</h2>
                                             <div class="mh-viz-legend">
-                                                <span><i class="mh-swatch mh-swatch--cyan"></i>Dispensary sales</span>
-                                                <span><i class="mh-swatch mh-swatch--orange"></i>Supplier purchases</span>
+                                                <span><i class="mh-swatch mh-swatch--cyan"></i>Clinical &amp; pharmacy</span>
+                                                <span><i class="mh-swatch mh-swatch--orange"></i>Supplies &amp; expenses</span>
                                             </div>
                                         </div>
                                         <span class="mh-viz-meta">Jul – Dec &middot; KES</span>
                                     </div>
-                                    <?= public_sales_purchases_chart_svg('hero') ?>
+                                    <?= public_revenue_purchases_chart_svg('hero') ?>
                                 </div>
 
                                 <div class="mh-viz-card">
                                     <div class="mh-viz-head">
-                                        <h2 class="mh-viz-title">Shelf health</h2>
-                                        <span class="mh-viz-meta">FEFO stock</span>
+                                        <h2 class="mh-viz-title">Facility status</h2>
+                                        <span class="mh-viz-meta">Live ops</span>
                                     </div>
                                     <div class="mh-gauges">
                                         <div class="mh-gauge">
                                             <div class="mh-gauge-track">
-                                                <div class="mh-gauge-fill mh-gauge-fill--cyan" style="height: 78%;"></div>
+                                                <div class="mh-gauge-fill mh-gauge-fill--cyan" style="height: 82%;"></div>
                                             </div>
-                                            <span class="mh-gauge-pct">78%</span>
-                                            <span class="mh-gauge-name">Essential</span>
+                                            <span class="mh-gauge-pct">82%</span>
+                                            <span class="mh-gauge-name">IPD Beds</span>
                                         </div>
                                         <div class="mh-gauge">
                                             <div class="mh-gauge-track">
-                                                <div class="mh-gauge-fill mh-gauge-fill--teal" style="height: 54%;"></div>
+                                                <div class="mh-gauge-fill mh-gauge-fill--teal" style="height: 64%;"></div>
                                             </div>
-                                            <span class="mh-gauge-pct">54%</span>
-                                            <span class="mh-gauge-name">2–8&deg;C Cold</span>
+                                            <span class="mh-gauge-pct">64%</span>
+                                            <span class="mh-gauge-name">Lab Done</span>
                                         </div>
                                         <div class="mh-gauge">
                                             <div class="mh-gauge-track">
                                                 <div class="mh-gauge-fill mh-gauge-fill--gold" style="height: 18%;"></div>
                                             </div>
                                             <span class="mh-gauge-pct">18%</span>
-                                            <span class="mh-gauge-name mh-gauge-name--warn">&lt;30d Low</span>
+                                            <span class="mh-gauge-name mh-gauge-name--warn">&lt;30d Stock</span>
                                         </div>
                                     </div>
                                 </div>
@@ -193,8 +194,8 @@ $year = date('Y');
                         <div class="mh-float-badge mh-float-badge--bottom">
                             <span class="mh-float-ic mh-float-ic--green"><?= public_icon('check', 'mh-ic mh-ic--sm') ?></span>
                             <div>
-                                <strong class="mh-float-title">Counter till balanced</strong>
-                                <span class="mh-float-sub">KES 184,650.00 &middot; cash variance 0.00</span>
+                                <strong class="mh-float-title">Shift &amp; SHA claims balanced</strong>
+                                <span class="mh-float-sub">KES 214,650.00 &middot; cash variance 0.00</span>
                             </div>
                         </div>
 
@@ -206,24 +207,24 @@ $year = date('Y');
         </section>
 
         <!-- ══════════ 4-Column Highlight Strip ══════════ -->
-        <section class="mh-strip-section" aria-label="Core platform highlights">
+        <section class="mh-strip-section" aria-label="Core hospital highlights">
             <div class="mh-container">
                 <div class="mh-strip-card">
                     <div class="mh-strip-item">
-                        <h2 class="mh-strip-title">4 payment channels</h2>
-                        <p class="mh-strip-desc">M-Pesa, card, cash and bank transfer posted directly to your counter tills and cash book.</p>
+                        <h2 class="mh-strip-title">End-to-end clinical care</h2>
+                        <p class="mh-strip-desc">OPD triage, appointments, IPD wards, lab orders and e-prescriptions linked to one patient chart.</p>
                     </div>
                     <div class="mh-strip-item">
-                        <h2 class="mh-strip-title">FEFO batch control</h2>
-                        <p class="mh-strip-desc">Dispenses oldest expiry first, blocks expired shelves and keeps full lot traceability.</p>
+                        <h2 class="mh-strip-title">FEFO batch &amp; controlled Rx</h2>
+                        <p class="mh-strip-desc">Dispenses oldest expiry first, blocks expired shelves and keeps a controlled-drugs register.</p>
                     </div>
                     <div class="mh-strip-item">
-                        <h2 class="mh-strip-title">Hospital-ready core</h2>
-                        <p class="mh-strip-desc">Patients, allergies, SHA details and visits structured to grow into wards and labs.</p>
+                        <h2 class="mh-strip-title">SHA claims &amp; IFRS books</h2>
+                        <p class="mh-strip-desc">M-Pesa, cash, card and SHA claims posted directly into General Ledger, Balance Sheet and P&amp;L.</p>
                     </div>
                     <div class="mh-strip-item">
-                        <h2 class="mh-strip-title">Audited security</h2>
-                        <p class="mh-strip-desc">Default-deny pages, optional email 2FA, role guards and a read-only audit trail.</p>
+                        <h2 class="mh-strip-title">Role-scoped security</h2>
+                        <p class="mh-strip-desc">9 clinical and finance roles, optional email 2FA, idle screen lock and a read-only audit trail.</p>
                     </div>
                 </div>
             </div>
@@ -234,101 +235,101 @@ $year = date('Y');
             <div class="mh-container">
                 <div class="mh-section-head">
                     <span class="mh-eyebrow mh-eyebrow--center">FEATURES</span>
-                    <h2 class="mh-section-title">Everything the clinic &amp; pharmacy run on</h2>
+                    <h2 class="mh-section-title">Everything the hospital &amp; pharmacy run on</h2>
                     <p class="mh-section-lead">
-                        One coherent system for patients, medicines, batches, purchasing and accounting —
-                        from the first morning prescription to the monthly profit and loss statement.
+                        One unified platform for patients, wards, diagnostics, dispensing,
+                        procurement, HR and IFRS accounting — from triage to monthly financial close.
                     </p>
                 </div>
 
                 <div class="mh-feature-grid">
                     <article class="mh-feature-card">
-                        <div class="mh-feature-ic"><?= public_icon('counter', 'mh-ic mh-ic--lg') ?></div>
-                        <h3 class="mh-feature-title">One-Screen Dispensing Counter</h3>
+                        <div class="mh-feature-ic"><?= public_icon('stethoscope', 'mh-ic mh-ic--lg') ?></div>
+                        <h3 class="mh-feature-title">OPD Visits, Triage &amp; Appointments</h3>
                         <p class="mh-feature-desc">
-                            Search by brand name, generic name or SKU — typing Panadol or Hedex finds
-                            Paracetamol instantly. Shows live dispensable stock, requires prescriber
-                            details for Rx drugs, and prints 80mm/58mm thermal slips or A4 invoices.
+                            Register patients with National ID and SHA checks (including child/guardian
+                            records), capture triage vitals, schedule appointments, document clinical
+                            notes and surface allergies prominently at every step.
                         </p>
                         <div class="mh-feature-tags">
-                            <span class="mh-tag">Generic search</span>
-                            <span class="mh-tag">Rx guard</span>
-                            <span class="mh-tag">Thermal receipts</span>
+                            <span class="mh-tag">Triage &amp; vitals</span>
+                            <span class="mh-tag">Patient charts</span>
+                            <span class="mh-tag">Appointments</span>
                         </div>
                     </article>
 
                     <article class="mh-feature-card">
-                        <div class="mh-feature-ic mh-feature-ic--gold"><?= public_icon('batches', 'mh-ic mh-ic--lg') ?></div>
-                        <h3 class="mh-feature-title">FEFO Batch &amp; Cold-Chain Stock</h3>
+                        <div class="mh-feature-ic mh-feature-ic--green"><?= public_icon('bed', 'mh-ic mh-ic--lg') ?></div>
+                        <h3 class="mh-feature-title">Wards &amp; Inpatient Admissions (IPD)</h3>
                         <p class="mh-feature-desc">
-                            Track every medicine by strength, dosage form, route, storage tier
-                            (room, cool, 2–8&deg;C refrigerated, frozen), batch number and expiry date.
-                            Oldest expiry dispenses first; expired units are automatically refused.
+                            Manage hospital wards, real-time bed occupancy, inpatient admissions,
+                            clinical progress notes and discharge summaries — all tied directly into
+                            the patient&rsquo;s encounter and consolidated billing ledger.
                         </p>
                         <div class="mh-feature-tags">
-                            <span class="mh-tag">Oldest-expiry-first</span>
-                            <span class="mh-tag">Cold chain</span>
-                            <span class="mh-tag">Expiry alerts</span>
+                            <span class="mh-tag">Bed census</span>
+                            <span class="mh-tag">IPD admissions</span>
+                            <span class="mh-tag">Discharge PDFs</span>
                         </div>
                     </article>
 
                     <article class="mh-feature-card">
-                        <div class="mh-feature-ic mh-feature-ic--green"><?= public_icon('patients', 'mh-ic mh-ic--lg') ?></div>
-                        <h3 class="mh-feature-title">Patient &amp; Allergy Records</h3>
+                        <div class="mh-feature-ic mh-feature-ic--gold"><?= public_icon('flask', 'mh-ic mh-ic--lg') ?></div>
+                        <h3 class="mh-feature-title">Clinical Laboratory &amp; E-Prescriptions</h3>
                         <p class="mh-feature-desc">
-                            Keep clinical patients cleanly separated from billing accounts. Record
-                            date of birth, blood group, SHA number, chronic conditions, next of kin
-                            and display recorded allergies in high-contrast red before handover.
+                            Maintain a structured lab test catalog, raise orders from consultations,
+                            record verified lab results with printable A4 reports, and send electronic
+                            prescriptions straight to the dispensing counter.
                         </p>
                         <div class="mh-feature-tags">
-                            <span class="mh-tag">Allergy alerts</span>
-                            <span class="mh-tag">SHA ready</span>
-                            <span class="mh-tag">Visit history</span>
+                            <span class="mh-tag">Lab catalog</span>
+                            <span class="mh-tag">Lab reports</span>
+                            <span class="mh-tag">E-Prescriptions</span>
                         </div>
                     </article>
 
                     <article class="mh-feature-card">
-                        <div class="mh-feature-ic"><?= public_icon('truck', 'mh-ic mh-ic--lg') ?></div>
-                        <h3 class="mh-feature-title">Purchasing &amp; Supplier Control</h3>
+                        <div class="mh-feature-ic"><?= public_icon('batches', 'mh-ic mh-ic--lg') ?></div>
+                        <h3 class="mh-feature-title">FEFO Dispensing &amp; Controlled Drugs</h3>
                         <p class="mh-feature-desc">
-                            Manage pharmaceutical suppliers, purchase orders, batch-aware goods
-                            received notes (GRNs), receipt reconciliation, supplier prepayments,
-                            debit notes and full supplier statements.
+                            Search medicines by brand or generic name, allocate oldest-expiry batches
+                            automatically, block expired stock, monitor 2–8&deg;C cold-chain storage,
+                            maintain a controlled-drugs register and print 80mm/58mm thermal slips.
                         </p>
                         <div class="mh-feature-tags">
-                            <span class="mh-tag">Batch GRNs</span>
-                            <span class="mh-tag">Payables</span>
-                            <span class="mh-tag">Debit notes</span>
+                            <span class="mh-tag">FEFO batches</span>
+                            <span class="mh-tag">Controlled register</span>
+                            <span class="mh-tag">GRN &amp; purchasing</span>
                         </div>
                     </article>
 
                     <article class="mh-feature-card">
                         <div class="mh-feature-ic mh-feature-ic--green"><?= public_icon('ledger', 'mh-ic mh-ic--lg') ?></div>
-                        <h3 class="mh-feature-title">Finance, Cash Book &amp; Reports</h3>
+                        <h3 class="mh-feature-title">SHA Claims &amp; IFRS Accounting</h3>
                         <p class="mh-feature-desc">
-                            Track daily financial position, multi-till cash book, physical cash
-                            counts, expenses, credit notes, goods returns, VAT summaries, aged
-                            receivables, stock valuation and monthly P&amp;L — exportable to Excel or PDF.
+                            Track Insurance &amp; SHA claims alongside cash, M-Pesa and card tills.
+                            Built-in Chart of Accounts, Journal Entries, General Ledger, Trial Balance,
+                            Balance Sheet, Profit &amp; Loss, Cash Flow and Hospital Analytics.
                         </p>
                         <div class="mh-feature-tags">
-                            <span class="mh-tag">Daily position</span>
-                            <span class="mh-tag">VAT &amp; P&amp;L</span>
-                            <span class="mh-tag">Cash count</span>
+                            <span class="mh-tag">SHA claims</span>
+                            <span class="mh-tag">IFRS statements</span>
+                            <span class="mh-tag">Hospital analytics</span>
                         </div>
                     </article>
 
                     <article class="mh-feature-card">
-                        <div class="mh-feature-ic mh-feature-ic--gold"><?= public_icon('hospital', 'mh-ic mh-ic--lg') ?></div>
-                        <h3 class="mh-feature-title">Architected to Grow Into a Hospital</h3>
+                        <div class="mh-feature-ic mh-feature-ic--gold"><?= public_icon('users', 'mh-ic mh-ic--lg') ?></div>
+                        <h3 class="mh-feature-title">Staff Directory, Departments &amp; Leave</h3>
                         <p class="mh-feature-desc">
-                            Start with a fast, battle-tested pharmacy today without painting yourself
-                            into a corner. Patients and visits sit on a multi-tenant PostgreSQL core
-                            ready to extend smoothly into outpatient clinics, wards and lab orders.
+                            Organize clinical and support teams by department, track employee profiles
+                            and manage staff leave balances and approvals with self-service leave
+                            access scoped cleanly to each staff member.
                         </p>
                         <div class="mh-feature-tags">
-                            <span class="mh-tag">Multi-tenant</span>
-                            <span class="mh-tag">Visit model</span>
-                            <span class="mh-tag">Zero rewrite</span>
+                            <span class="mh-tag">Employees</span>
+                            <span class="mh-tag">Departments</span>
+                            <span class="mh-tag">Leave tracking</span>
                         </div>
                     </article>
                 </div>
@@ -340,33 +341,33 @@ $year = date('Y');
             <div class="mh-container">
                 <div class="mh-section-head">
                     <span class="mh-eyebrow mh-eyebrow--center">HOW IT WORKS</span>
-                    <h2 class="mh-section-title">From shelf intake to balanced books</h2>
+                    <h2 class="mh-section-title">From patient arrival to balanced books</h2>
                     <p class="mh-section-lead">
-                        Every step locks into the next inside a single atomic transaction — no split
-                        spreadsheets, no missing batches, no silent till drift.
+                        Clinical care, batch inventory and accounting share one database transaction —
+                        eliminating double entry between reception, wards, lab, pharmacy and finance.
                     </p>
                 </div>
 
                 <div class="mh-steps-grid">
                     <div class="mh-step-card">
                         <span class="mh-step-num">01</span>
-                        <h3>Receive into batches</h3>
-                        <p>Book supplier GRNs with batch numbers, expiry dates, storage conditions and exact unit costs.</p>
+                        <h3>Register &amp; triage</h3>
+                        <p>Verify National ID or SHA details, flag allergies, record vitals and open an OPD visit or IPD ward admission.</p>
                     </div>
                     <div class="mh-step-card">
                         <span class="mh-step-num">02</span>
-                        <h3>Attach patient &amp; screen</h3>
-                        <p>Look up a patient by name, phone or SHA number so allergies and history sit right in front of the pharmacist.</p>
+                        <h3>Diagnose &amp; prescribe</h3>
+                        <p>Order lab tests from the catalog, review clinical findings and issue structured prescriptions straight to the dispensary.</p>
                     </div>
                     <div class="mh-step-card">
                         <span class="mh-step-num">03</span>
-                        <h3>Dispense at the counter</h3>
-                        <p>Oldest-expiry batches allocate automatically, Rx prescribers are enforced and payment posts to the chosen till.</p>
+                        <h3>Dispense by FEFO</h3>
+                        <p>Allocate oldest-expiry batches safely, enforce prescriber checks, log controlled drugs and print clean receipts.</p>
                     </div>
                     <div class="mh-step-card">
                         <span class="mh-step-num">04</span>
-                        <h3>Print, reconcile &amp; report</h3>
-                        <p>Hand over a clean thermal slip or A4 invoice while stock ledger, cash book, VAT and P&amp;L update together.</p>
+                        <h3>Settle &amp; report</h3>
+                        <p>Bill cash, M-Pesa, card or SHA claims while Cash Book, General Ledger, Balance Sheet and P&amp;L stay balanced.</p>
                     </div>
                 </div>
             </div>
@@ -379,8 +380,8 @@ $year = date('Y');
                     <span class="mh-eyebrow mh-eyebrow--center">SECURITY &amp; GOVERNANCE</span>
                     <h2 class="mh-section-title">Built for clinical &amp; financial accountability</h2>
                     <p class="mh-section-lead">
-                        Hardened from the first request to the database row — tested against real
-                        attack scenarios, not bolted on after launch.
+                        Default-deny architecture hardened from HTTP headers down to row-level
+                        database locks — designed for busy multi-user hospital environments.
                     </p>
                 </div>
 
@@ -388,43 +389,43 @@ $year = date('Y');
                     <div class="mh-sec-card">
                         <span class="mh-sec-ic"><?= public_icon('shield') ?></span>
                         <div>
-                            <h3>Default-Deny &amp; Role Guards</h3>
-                            <p>Every route is private by default. Administrators, Managers and Dispensary Staff only access pages and actions granted to their role.</p>
+                            <h3>9-Role Clinical &amp; Finance RBAC</h3>
+                            <p>Every endpoint is guarded by role — Clinicians, Nurses, Pharmacists, Lab Techs, Reception, Managers and Admins only see what their duty permits.</p>
                         </div>
                     </div>
                     <div class="mh-sec-card">
                         <span class="mh-sec-ic"><?= public_icon('lock') ?></span>
                         <div>
                             <h3>2FA, Lockout &amp; Strong Passwords</h3>
-                            <p>Optional 6-digit email codes, constant-time sign-in, database-backed brute-force lockout and 12-character NIST password policy.</p>
+                            <p>Optional 6-digit email verification, constant-time authentication, database-backed brute-force lockout and 12-character NIST password policy.</p>
                         </div>
                     </div>
                     <div class="mh-sec-card">
                         <span class="mh-sec-ic"><?= public_icon('clock') ?></span>
                         <div>
-                            <h3>Unattended Till Protection</h3>
-                            <p>Database-backed sessions with browser fingerprinting, 30-minute idle auto-lock across tabs and instant admin session revocation.</p>
+                            <h3>Unattended Workstation Protection</h3>
+                            <p>PostgreSQL-backed sessions with browser fingerprinting, idle auto-lock across counter tabs and instant session revocation.</p>
                         </div>
                     </div>
                     <div class="mh-sec-card">
                         <span class="mh-sec-ic"><?= public_icon('file-check') ?></span>
                         <div>
-                            <h3>Read-Only Audit Trail</h3>
-                            <p>Every sign-in, counter sale, batch movement, credit note, role change and blocked request is logged with user and IP.</p>
+                            <h3>Immutable Audit Trail</h3>
+                            <p>Every sign-in, dispensing event, clinical record update, journal entry, role change and blocked request is logged with user and IP.</p>
                         </div>
                     </div>
                     <div class="mh-sec-card">
                         <span class="mh-sec-ic"><?= public_icon('database') ?></span>
                         <div>
-                            <h3>Concurrent-Safe Atomic Sales</h3>
-                            <p>Row-level batch locks stop two tills from dispensing the last box twice; any failed check rolls back cleanly with zero gaps.</p>
+                            <h3>Atomic Multi-Till Concurrency</h3>
+                            <p>Row-level batch locks stop two counters dispensing the last box twice; failed checks roll back cleanly with zero invoice gaps.</p>
                         </div>
                     </div>
                     <div class="mh-sec-card">
                         <span class="mh-sec-ic"><?= public_icon('key') ?></span>
                         <div>
-                            <h3>Strict Browser &amp; Tenant Isolation</h3>
-                            <p>Per-response CSP nonces, CSRF tokens on every form, private document gating and one isolated PostgreSQL database per facility.</p>
+                            <h3>Strict CSP &amp; Tenant Isolation</h3>
+                            <p>Per-response script nonces, CSRF tokens on every form, authenticated private document streaming and one isolated database per facility.</p>
                         </div>
                     </div>
                 </div>
@@ -437,13 +438,13 @@ $year = date('Y');
                 <div class="mh-cta-box">
                     <h2>Ready to bring clarity to your facility?</h2>
                     <p>
-                        Sign in to your clinic workspace to open the counter, review expiring batches
-                        and track today&rsquo;s financial position — or request staff credentials from
+                        Sign in to your clinical portal to manage visits, wards, lab orders,
+                        FEFO pharmacy stock and SHA claims — or request staff credentials from
                         your Facility Administrator.
                     </p>
                     <div class="mh-cta-actions">
                         <a href="<?= e(url('login.php')) ?>" class="mh-btn mh-btn--primary">
-                            <span>Sign in to dashboard</span>
+                            <span>Sign in to clinical portal</span>
                             <?= public_icon('arrow-right', 'mh-ic mh-ic--sm') ?>
                         </a>
                         <a href="<?= e(url('signup.php')) ?>" class="mh-btn mh-btn--outline">

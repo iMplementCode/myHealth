@@ -27,7 +27,7 @@ require_once __DIR__ . '/../bootstrap.php';
 require_once __DIR__ . '/../../../includes/icons.php';
 require_once __DIR__ . '/../../../includes/workflow.php';   // status_label / status_tone
 require_once __DIR__ . '/../../../includes/product_ledger.php';
-require_login();
+\MyHealth\Core\Auth\AccessControl::requireCapability(\MyHealth\Core\Auth\AccessControl::CAP_COST_VISIBILITY);
 require_tables('products', 'invoice_items');
 
 $id      = input_int($_GET, 'id') ?? 0;
@@ -258,13 +258,7 @@ $baseQuery = array_filter([
              that mixes recorded cost with today's guess is worth
              less than one that admits which is which. */ ?>
     <?php if ($money['estimated_lines'] > 0): ?>
-        <p class="form-hint u-pad">
-            <?= e(num($money['estimated_lines'])) ?> of these sales were invoiced before
-            the system began recording what goods cost on the day they sold, so their
-            cost is taken from today's cost price
-            (<?= e(money($product['cost_price'])) ?>) and moves when that is edited.
-            Everything invoiced from now on carries its own cost and will not move.
-        </p>
+        
     <?php endif; ?>
 </div>
 
@@ -460,6 +454,5 @@ $baseQuery = array_filter([
     <?php pagination_nav($pgM, $baseQuery, 'movement', 'm_page'); ?>
 </div>
 <?php endif; ?>
-
 
 <?php require __DIR__ . '/../../../includes/footer.php'; ?>

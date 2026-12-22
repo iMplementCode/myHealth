@@ -48,10 +48,14 @@ if (!$dn) {
     redirect('modules/purchasing/list_debit_notes.php');
 }
 
+use MyHealth\Core\Documents\ClinicalPdfRenderer;
+
+$pSql  = ClinicalPdfRenderer::productColumnsSql('p', 'uom');
 $items = db_all(
-    "SELECT dni.*, p.name AS product_name, p.sku
+    "SELECT dni.*, p.name AS product_name{$pSql['select']}
        FROM debit_note_items dni
        LEFT JOIN products p ON p.product_id = dni.product_id
+       {$pSql['join']}
       WHERE dni.debit_note_id = :id
       ORDER BY dni.debit_item_id",
     [':id' => $id]
@@ -95,18 +99,15 @@ foreach ($items as $it) {
     $value += $line;
 
     // Why it went back is the point of the document.
-    $name   = $it['product_name'] ?? 'Item';
+    $name   = ClinicalPdfRenderer::formatProductLabel($it, 'Item');
     $reason = trim((string) ($it['reason_description'] ?? '')) ?: trim((string) ($it['reason_code'] ?? ''));
-    if ($reason !== '') {
-        $name .= ' — ' . str_replace('_', ' ', $reason);
-    }
 
     $rows[] = [
         'name'       => $name,
-        'sku'        => $it['sku'] ?? '',
-        'qty'        => num($qty, 2),
+        'sub'        => $reason !== '' ? str_replace('_', ' ', $reason) : '',
+        'qty'        => ClinicalPdfRenderer::formatQty($qty, $it['uom_abbr'] ?? null),
         'unit_price' => money($unit, $symbol),
-        'discount'   => money(0, $symbol),
+        'discount'   => '—',
         'subtotal'   => money($line, $symbol),
     ];
 }
@@ -125,4 +126,6 @@ stream_document_pdf([
     'totals'         => [['Goods returned', money($value, $symbol)]],
     'grand'          => ['Total debited', money($total, $symbol)],
     'notes'          => 'This note reduces what is owed to the supplier by the amount above.',
+    'signatures'     => ['Issued By (' . APP_NAME . ')', 'Acknowledged By (Supplier)'],
+    'footer'         => 'Debit Note ' . $dn['debit_note_number'] . ' · ' . APP_NAME,
 ]);

@@ -2,179 +2,298 @@
 
 /**
  * ============================================================
- *  Navigation Map
+ *  Navigation Map — myHealth Pharmacy & Hospital
  * ------------------------------------------------------------
- *  Single source of truth for the sidebar / menu structure.
- *  Each item may declare `roles` — the list of roles allowed
- *  to see it. Omitting `roles` means "any authenticated user".
- *  Administrators always see everything.
- *
- *  This data-driven approach means adding a future module is a
- *  one-line change here rather than editing markup in N files.
+ *  Single source of truth for the clinical sidebar and Ctrl+K
+ *  quick-jump palette. Clinical workflows sit at the top;
+ *  pharmacy inventory and compliance come next; corporate
+ *  billing, finance, HR and system administration sit cleanly
+ *  underneath so clinical staff stay focused on patients.
  * ============================================================
  */
 
 declare(strict_types=1);
 
-// Not a page: refuse to run when requested directly over HTTP.
-// CLI tools (migrations, cron) legitimately include this file, so the
-// guard only applies to web requests.
 if (PHP_SAPI !== 'cli' && !defined('APP_BOOTSTRAPPED')) {
     http_response_code(404);
     exit;
 }
 
-
 /** Return the navigation tree, filtered to the current user's roles. */
 function nav_items(): array
 {
+    $clinicalRoles   = [ROLE_ADMIN, ROLE_MANAGER, ROLE_PHARMACIST, ROLE_CLINICIAN, ROLE_NURSE, ROLE_LAB, ROLE_RECEPTIONIST, ROLE_SALES];
+    $ipdRoles        = [ROLE_ADMIN, ROLE_MANAGER, ROLE_CLINICIAN, ROLE_NURSE, ROLE_PHARMACIST, ROLE_RECEPTIONIST];
+    $labRoles        = [ROLE_ADMIN, ROLE_MANAGER, ROLE_LAB, ROLE_CLINICIAN, ROLE_NURSE, ROLE_PHARMACIST];
+    $dispensingRoles = [ROLE_ADMIN, ROLE_MANAGER, ROLE_PHARMACIST, ROLE_RECEPTIONIST, ROLE_SALES];
+    $rxRoles         = [ROLE_ADMIN, ROLE_MANAGER, ROLE_PHARMACIST, ROLE_CLINICIAN, ROLE_NURSE];
+    $stockMgrRoles   = [ROLE_ADMIN, ROLE_MANAGER, ROLE_PHARMACIST];
+
     $all = [
+        // ── CLINICAL & HOSPITAL ──────────────────────────────
         [
-            'label' => 'Dashboard',
-            'icon'  => 'grid',
-            'href'  => 'dashboard/index.php',
-        ],
-        //  Second, and never buried in a submenu. It is the screen
-        //  this shop opens in the morning and closes at night.
-        [
-            'label' => 'Counter',
-            'icon'  => 'cart',
-            'href'  => 'counter/index.php',
+            'section' => 'Clinical & Hospital',
+            'label'   => 'Dashboard',
+            'icon'    => 'grid',
+            'accent'  => 'clinical',
+            'href'    => 'dashboard/index.php',
         ],
         [
-            'label' => 'Patients',
-            'icon'  => 'users',
-            'href'  => 'patients/index.php',
+            'section' => 'Clinical & Hospital',
+            'label'   => 'Dispensing Counter',
+            'icon'    => 'pill',
+            'accent'  => 'clinical',
+            'href'    => 'counter/index.php',
+            'roles'   => $dispensingRoles,
         ],
         [
-            'label' => 'Notifications',
-            'icon'  => 'bell',
-            'href'  => 'notifications/index.php',
+            'section' => 'Clinical & Hospital',
+            'label'   => 'Visits & Triage',
+            'icon'    => 'stethoscope',
+            'accent'  => 'clinical',
+            'href'    => 'visits/index.php',
+            'roles'   => $clinicalRoles,
+            'match'   => ['visits/view.php'],
         ],
         [
-            'label' => 'Notes',
-            'icon'  => 'edit',
-            'href'  => 'notes/index.php',
+            'section' => 'Clinical & Hospital',
+            'label'   => 'Prescriptions',
+            'icon'    => 'rx',
+            'accent'  => 'clinical',
+            'href'    => 'prescriptions/index.php',
+            'roles'   => $rxRoles,
+            'match'   => ['prescriptions/view.php'],
         ],
         [
-            'label' => 'Inventory',
-            'icon'  => 'box',
+            'section' => 'Clinical & Hospital',
+            'label'   => 'Wards & Beds (IPD)',
+            'icon'    => 'bed',
+            'accent'  => 'clinical',
+            'href'    => 'wards/index.php',
+            'roles'   => $ipdRoles,
+            'match'   => ['wards/admission.php'],
+        ],
+        [
+            'section' => 'Clinical & Hospital',
+            'label'   => 'Laboratory',
+            'icon'    => 'flask',
+            'accent'  => 'clinical',
+            'href'    => 'lab/index.php',
+            'roles'   => $labRoles,
+            'match'   => ['lab/order.php', 'lab/catalog.php'],
+        ],
+        [
+            'section' => 'Clinical & Hospital',
+            'label'   => 'Patients',
+            'icon'    => 'users',
+            'accent'  => 'clinical',
+            'href'    => 'patients/index.php',
+            'roles'   => $clinicalRoles,
+            'match'   => ['patients/view.php'],
+        ],
+        [
+            'section' => 'Clinical & Hospital',
+            'label'   => 'Appointments',
+            'icon'    => 'calendar',
+            'accent'  => 'clinical',
+            'href'    => 'appointments/index.php',
+            'roles'   => $clinicalRoles,
+        ],
+
+        // ── PHARMACY & STOCK ─────────────────────────────────
+        [
+            'section'  => 'Pharmacy & Stock',
+            'label'    => 'Medicines & Stock',
+            'icon'     => 'box',
+            'accent'   => 'pharmacy',
             'children' => [
-                ['label' => 'Products', 'icon' => 'box',     'href' => 'modules/inventory/view_products.php'],
-                ['label' => 'Add Product', 'icon' => 'plus',  'href' => 'modules/inventory/view_products.php?new=1'],
-                ['label' => 'Stock Take', 'icon' => 'clipboard',   'href' => 'modules/inventory/stock_take.php',
-                 'roles' => [ROLE_ADMIN, ROLE_MANAGER]],
-                ['label' => 'Categories', 'icon' => 'layers',   'href' => 'modules/inventory/view_categories.php'],
-                ['label' => 'Brands', 'icon' => 'tag',       'href' => 'modules/inventory/view_brands.php'],
-                ['label' => 'Units (UoM)', 'icon' => 'ruler',  'href' => 'modules/inventory/view_uom.php'],
+                ['label' => 'Medicines & Catalog',    'icon' => 'pill',      'href' => 'modules/inventory/view_products.php'],
+                ['label' => 'Add Medicine',           'icon' => 'plus',      'href' => 'modules/inventory/view_products.php?new=1'],
+                ['label' => 'Import CSV',             'icon' => 'in',        'href' => 'modules/inventory/import_products.php',
+                 'roles' => $stockMgrRoles],
+                ['label' => 'Batches & Expiry',       'icon' => 'clock',     'href' => 'modules/inventory/batches.php'],
+                ['label' => 'Stock Take',             'icon' => 'clipboard', 'href' => 'modules/inventory/stock_take.php',
+                 'roles' => $stockMgrRoles],
+                ['label' => 'Categories',             'icon' => 'layers',    'href' => 'modules/inventory/view_categories.php'],
+                ['label' => 'Manufacturers / Brands', 'icon' => 'tag',       'href' => 'modules/inventory/view_brands.php'],
+                ['label' => 'Units (UoM)',            'icon' => 'ruler',     'href' => 'modules/inventory/view_uom.php'],
             ],
         ],
         [
-            'label' => 'Sales',
-            'icon'  => 'cart',
+            'section'  => 'Pharmacy & Stock',
+            'label'    => 'Purchasing',
+            'icon'     => 'truck',
+            'accent'   => 'pharmacy',
+            'roles'    => $stockMgrRoles,
             'children' => [
-                ['label' => 'Customers', 'icon' => 'users',    'href' => 'modules/sales/list_customers.php'],
-                ['label' => 'Quotes', 'icon' => 'file',       'href' => 'modules/sales/manage_quotes.php'],
-                ['label' => 'Sales Orders', 'icon' => 'cart', 'href' => 'modules/sales/list_sales_orders.php'],
-                ['label' => 'Proformas', 'icon' => 'report',    'href' => 'proformas/index.php'],
-                ['label' => 'Invoices', 'icon' => 'invoice',     'href' => 'invoices/index.php'],
-                ['label' => 'Delivery Notes', 'icon' => 'truck', 'href' => 'delivery_notes/index.php'],
-                // Both of these pages are require_role(ROLE_MANAGER)
-                // and neither said so here, so they were offered to a
-                // salesperson and answered 403 when clicked.
-                ['label' => 'Credit Notes', 'icon' => 'undo',   'href' => 'credit_notes/index.php',
-                 'roles' => [ROLE_ADMIN, ROLE_MANAGER]],
-                ['label' => 'Goods Returns', 'icon' => 'in',  'href' => 'returns/index.php',
-                 'roles' => [ROLE_ADMIN, ROLE_MANAGER]],
-            ],
-        ],
-        [
-            'label' => 'Finance',
-            'icon'  => 'money',
-            'roles' => [ROLE_ADMIN, ROLE_MANAGER],
-            'children' => [
-                ['label' => 'Daily Position', 'icon' => 'calendar',     'href' => 'finance/position.php'],
-                ['label' => 'Cash Book', 'icon' => 'book',          'href' => 'finance/cashbook.php'],
-                ['label' => 'Cash Count', 'icon' => 'calc',         'href' => 'finance/cash_count.php'],
-                ['label' => 'Cash & Bank Accounts', 'icon' => 'wallet', 'href' => 'finance/accounts.php'],
-                ['label' => 'Invoice Payments', 'icon' => 'money',   'href' => 'invoices/payments.php'],
-                ['label' => 'Customer Advances', 'icon' => 'in',  'href' => 'finance/advances.php'],
-                ['label' => 'Staff Loans', 'icon' => 'user',        'href' => 'finance/loans.php'],
-                ['label' => 'Investor Capital', 'icon' => 'trend',   'href' => 'finance/investors.php'],
-                ['label' => 'Fixed Assets', 'icon' => 'building',   'href' => 'finance/assets.php'],
-                ['label' => 'Expenses', 'icon' => 'out',           'href' => 'expenses/index.php'],
-            ],
-        ],
-        [
-            'label' => 'Reports',
-            'icon'  => 'trend',
-            'roles' => [ROLE_ADMIN, ROLE_MANAGER],
-            'children' => [
-                ['label' => 'All Reports', 'icon' => 'grid',       'href' => 'reports/index.php'],
-                ['label' => 'Profit and Loss', 'icon' => 'trend',   'href' => 'reports/profit_loss.php'],
-                ['label' => 'Aged Receivables', 'icon' => 'clock',  'href' => 'reports/receivables.php'],
-                ['label' => 'Customer Statement', 'icon' => 'file', 'href' => 'reports/statement.php'],
-                ['label' => 'Aged Payables', 'icon' => 'clock',     'href' => 'reports/payables.php'],
-                ['label' => 'Supplier Statement', 'icon' => 'file', 'href' => 'reports/supplier_statement.php'],
-                ['label' => 'Sales Analysis', 'icon' => 'chart',    'href' => 'reports/sales.php'],
-                ['label' => 'Stock and Reorder', 'icon' => 'box', 'href' => 'reports/stock.php'],
-                ['label' => 'Stock Value', 'icon' => 'wallet',      'href' => 'reports/stock_value.php'],
-                ['label' => 'VAT Summary', 'icon' => 'percent',       'href' => 'reports/vat.php'],
-            ],
-        ],
-        [
-            'label' => 'Purchasing',
-            'icon'  => 'truck',
-            'roles' => [ROLE_ADMIN, ROLE_MANAGER],
-            'children' => [
-                ['label' => 'Suppliers', 'icon' => 'building',        'href' => 'modules/purchasing/view_suppliers.php'],
-                ['label' => 'Purchase Orders', 'icon' => 'cart',  'href' => 'modules/purchasing/manage_pos.php'],
-                ['label' => 'Goods Received', 'icon' => 'in',   'href' => 'modules/purchasing/manage_grns.php'],
-                ['label' => 'Reconcile Receipts', 'icon' => 'compare', 'href' => 'modules/purchasing/reconcile_grns.php',
+                ['label' => 'Suppliers',          'icon' => 'building', 'href' => 'modules/purchasing/view_suppliers.php'],
+                ['label' => 'Purchase Orders',    'icon' => 'cart',     'href' => 'modules/purchasing/manage_pos.php'],
+                ['label' => 'Goods Received',     'icon' => 'in',       'href' => 'modules/purchasing/manage_grns.php'],
+                ['label' => 'Reconcile Receipts', 'icon' => 'compare',  'href' => 'modules/purchasing/reconcile_grns.php',
                  'roles' => [ROLE_ADMIN]],
-                ['label' => 'Supplier Payments', 'icon' => 'money','href' => 'modules/purchasing/payments.php'],
-                ['label' => 'Debit Notes', 'icon' => 'undo',      'href' => 'modules/purchasing/list_debit_notes.php'],
+                ['label' => 'Supplier Payments',  'icon' => 'money',    'href' => 'modules/purchasing/payments.php',
+                 'roles' => [ROLE_ADMIN, ROLE_MANAGER]],
+                ['label' => 'Debit Notes',        'icon' => 'undo',     'href' => 'modules/purchasing/list_debit_notes.php',
+                 'roles' => [ROLE_ADMIN, ROLE_MANAGER]],
+            ],
+        ],
+
+        // ── FINANCE & ACCOUNTING ─────────────────────────────
+        [
+            'section' => 'Finance & Accounting',
+            'label'   => 'Insurance & SHA Claims',
+            'icon'    => 'shield',
+            'accent'  => 'finance',
+            'href'    => 'claims/index.php',
+            'roles'   => [ROLE_ADMIN, ROLE_MANAGER, ROLE_RECEPTIONIST, ROLE_PHARMACIST],
+        ],
+        [
+            'section'  => 'Finance & Accounting',
+            'label'    => 'Finance & Ledger',
+            'icon'     => 'money',
+            'accent'   => 'finance',
+            'roles'    => [ROLE_ADMIN, ROLE_MANAGER],
+            'children' => [
+                ['label' => 'Daily Position',       'icon' => 'calendar', 'href' => 'finance/position.php'],
+                ['label' => 'Cash Book',            'icon' => 'book',     'href' => 'finance/cashbook.php'],
+                ['label' => 'Cash Count',           'icon' => 'calc',     'href' => 'finance/cash_count.php'],
+                ['label' => 'Cash & Bank Accounts', 'icon' => 'wallet',   'href' => 'finance/accounts.php'],
+                ['label' => 'Chart of Accounts',    'icon' => 'layers',   'href' => 'finance/chart_of_accounts.php'],
+                ['label' => 'Journal Entries',      'icon' => 'file',     'href' => 'finance/journal.php'],
+                ['label' => 'Invoice Payments',     'icon' => 'money',    'href' => 'invoices/payments.php'],
+                ['label' => 'Payer Advances',       'icon' => 'in',       'href' => 'finance/advances.php'],
+                ['label' => 'Staff Loans',          'icon' => 'user',     'href' => 'finance/loans.php'],
+                ['label' => 'Investor Capital',     'icon' => 'trend',    'href' => 'finance/investors.php'],
+                ['label' => 'Facility Assets',      'icon' => 'building', 'href' => 'finance/assets.php'],
+                ['label' => 'Expenses',             'icon' => 'out',      'href' => 'expenses/index.php'],
             ],
         ],
         [
-            'label' => 'Users',
-            'icon'  => 'users',
-            'roles' => [ROLE_ADMIN],
+            'section'  => 'Finance & Accounting',
+            'label'    => 'Reports & Statements',
+            'icon'     => 'trend',
+            'accent'   => 'finance',
+            'roles'    => $stockMgrRoles,
             'children' => [
-                ['label' => 'Manage Users', 'icon' => 'users', 'href' => 'users/index.php'],
-                ['label' => 'Add User', 'icon' => 'user-plus',     'href' => 'users/index.php?new=1'],
-                ['label' => 'Permissions', 'icon' => 'key',  'href' => 'modules/users/view_permissions.php'],
-                ['label' => 'Audit Trail', 'icon' => 'book', 'href' => 'users/audit.php'],
+                ['label' => 'Balance Sheet',        'icon' => 'scale',   'href' => 'reports/balance_sheet.php',
+                 'roles' => [ROLE_ADMIN, ROLE_MANAGER]],
+                ['label' => 'Profit & Loss',        'icon' => 'trend',   'href' => 'reports/profit_loss.php',
+                 'roles' => [ROLE_ADMIN, ROLE_MANAGER]],
+                ['label' => 'Cash Flow Statement',  'icon' => 'wallet',  'href' => 'reports/cash_flow.php',
+                 'roles' => [ROLE_ADMIN, ROLE_MANAGER]],
+                ['label' => 'Trial Balance',        'icon' => 'layers',  'href' => 'reports/trial_balance.php',
+                 'roles' => [ROLE_ADMIN, ROLE_MANAGER]],
+                ['label' => 'General Ledger',       'icon' => 'book',    'href' => 'reports/general_ledger.php',
+                 'roles' => [ROLE_ADMIN, ROLE_MANAGER]],
+                ['label' => 'Hospital Analytics',   'icon' => 'heart-pulse', 'href' => 'reports/hospital_analytics.php',
+                 'roles' => [ROLE_ADMIN, ROLE_MANAGER]],
+                ['label' => 'Controlled Drugs',     'icon' => 'shield',  'href' => 'reports/controlled_register.php',
+                 'roles' => $stockMgrRoles],
+                ['label' => 'Stock and Reorder',    'icon' => 'box',     'href' => 'reports/stock.php'],
+                ['label' => 'Stock Value',          'icon' => 'wallet',  'href' => 'reports/stock_value.php'],
+                ['label' => 'Sales & Dispensing',   'icon' => 'chart',   'href' => 'reports/sales.php',
+                 'roles' => [ROLE_ADMIN, ROLE_MANAGER]],
+                ['label' => 'Aged Receivables',     'icon' => 'clock',   'href' => 'reports/receivables.php',
+                 'roles' => [ROLE_ADMIN, ROLE_MANAGER]],
+                ['label' => 'Payer Statement',      'icon' => 'file',    'href' => 'reports/statement.php',
+                 'roles' => [ROLE_ADMIN, ROLE_MANAGER]],
+                ['label' => 'Aged Payables',        'icon' => 'clock',   'href' => 'reports/payables.php',
+                 'roles' => [ROLE_ADMIN, ROLE_MANAGER]],
+                ['label' => 'Supplier Statement',   'icon' => 'file',    'href' => 'reports/supplier_statement.php',
+                 'roles' => [ROLE_ADMIN, ROLE_MANAGER]],
+                ['label' => 'VAT Summary',          'icon' => 'percent', 'href' => 'reports/vat.php',
+                 'roles' => [ROLE_ADMIN, ROLE_MANAGER]],
+                ['label' => 'All Reports Hub',      'icon' => 'grid',    'href' => 'reports/index.php',
+                 'roles' => [ROLE_ADMIN, ROLE_MANAGER]],
             ],
         ],
         [
-            'label' => 'Settings',
-            'icon'  => 'cog',
-            'roles' => [ROLE_ADMIN, ROLE_MANAGER],
+            'section'  => 'Finance & Accounting',
+            'label'    => 'Billing & Corporate',
+            'icon'     => 'invoice',
+            'accent'   => 'finance',
+            'roles'    => $dispensingRoles,
             'children' => [
-                ['label' => 'Company Details', 'icon' => 'building', 'href' => 'modules/settings/company_detail.php'],
-                ['label' => 'Currencies', 'icon' => 'money',      'href' => 'modules/settings/manage_currency.php'],
-                /*  Administrators only, and last in the list on purpose.
-                 *  It deletes the entire shop, so it does not sit next to
-                 *  the settings somebody edits on a Tuesday afternoon. */
-                ['label' => 'Start Again', 'icon' => 'trash', 'href' => 'modules/settings/reset_shop.php',
+                ['label' => 'Invoices & Receipts', 'icon' => 'invoice', 'href' => 'invoices/index.php'],
+                ['label' => 'Payers / Customers',  'icon' => 'users',   'href' => 'modules/sales/list_customers.php'],
+                ['label' => 'Proformas',           'icon' => 'report',  'href' => 'proformas/index.php'],
+                ['label' => 'Credit Notes',        'icon' => 'undo',    'href' => 'credit_notes/index.php',
+                 'roles' => [ROLE_ADMIN, ROLE_MANAGER]],
+                ['label' => 'Goods Returns',       'icon' => 'in',      'href' => 'returns/index.php',
+                 'roles' => [ROLE_ADMIN, ROLE_MANAGER]],
+                ['label' => 'Corporate Quotes',    'icon' => 'file',    'href' => 'modules/sales/manage_quotes.php',
+                 'roles' => [ROLE_ADMIN, ROLE_MANAGER, ROLE_SALES]],
+                ['label' => 'Sales Orders',        'icon' => 'cart',    'href' => 'modules/sales/list_sales_orders.php',
+                 'roles' => [ROLE_ADMIN, ROLE_MANAGER, ROLE_SALES]],
+                ['label' => 'Delivery Notes',      'icon' => 'truck',   'href' => 'delivery_notes/index.php',
+                 'roles' => [ROLE_ADMIN, ROLE_MANAGER, ROLE_SALES]],
+            ],
+        ],
+
+        // ── ORGANIZATION ─────────────────────────────────────
+        [
+            'section' => 'Organization',
+            'label'   => 'Notifications',
+            'icon'    => 'bell',
+            'accent'  => 'org',
+            'href'    => 'notifications/index.php',
+        ],
+        [
+            'section' => 'Organization',
+            'label'   => 'Clinical Notes',
+            'icon'    => 'edit',
+            'accent'  => 'org',
+            'href'    => 'notes/index.php',
+        ],
+        [
+            'section'  => 'Organization',
+            'label'    => 'Staff & HR',
+            'icon'     => 'users',
+            'accent'   => 'org',
+            'roles'    => [ROLE_ADMIN, ROLE_MANAGER],
+            'children' => [
+                ['label' => 'Employees',      'icon' => 'users',    'href' => 'hr/employees.php'],
+                ['label' => 'Departments',    'icon' => 'hospital', 'href' => 'hr/departments.php'],
+                ['label' => 'Leave',          'icon' => 'calendar', 'href' => 'hr/leave.php'],
+                ['label' => 'Leave Settings', 'icon' => 'cog',      'href' => 'hr/leave_settings.php',
+                 'roles' => [ROLE_ADMIN]],
+            ],
+        ],
+        [
+            'section' => 'Organization',
+            'label'   => 'My Leave',
+            'icon'    => 'calendar',
+            'accent'  => 'org',
+            'href'    => 'hr/my_leave.php',
+        ],
+        [
+            'section'  => 'Organization',
+            'label'    => 'Users & Access',
+            'icon'     => 'shield',
+            'accent'   => 'org',
+            'roles'    => [ROLE_ADMIN],
+            'children' => [
+                ['label' => 'Manage Users', 'icon' => 'users',     'href' => 'users/index.php'],
+                ['label' => 'Add User',     'icon' => 'user-plus', 'href' => 'users/index.php?new=1'],
+                ['label' => 'Permissions',  'icon' => 'key',       'href' => 'modules/users/view_permissions.php'],
+                ['label' => 'Audit Trail',  'icon' => 'book',      'href' => 'users/audit.php'],
+            ],
+        ],
+        [
+            'section'  => 'Organization',
+            'label'    => 'Settings',
+            'icon'     => 'cog',
+            'accent'   => 'org',
+            'roles'    => [ROLE_ADMIN, ROLE_MANAGER],
+            'children' => [
+                ['label' => 'Facility Details', 'icon' => 'hospital', 'href' => 'modules/settings/company_detail.php'],
+                ['label' => 'Currencies',       'icon' => 'money',    'href' => 'modules/settings/manage_currency.php'],
+                ['label' => 'Start Again',      'icon' => 'trash',    'href' => 'modules/settings/reset_shop.php',
                  'roles' => [ROLE_ADMIN]],
             ],
         ],
     ];
 
-    /*  Filter the parents AND their children.
-     *
-     *  Only the parents were filtered, and children have carried
-     *  their own `roles` since this file was written — so those
-     *  declarations did nothing at all. A salesperson was shown
-     *  Stock Take, Serial Register, Service Contracts, Credit Notes
-     *  and Goods Returns, and every one of them answered 403 when
-     *  clicked. The menu said yes and the page said no.
-     *
-     *  A parent left with no visible children is dropped too: an
-     *  expandable group that opens onto nothing is worse than an
-     *  absent one, because it looks like something is broken. */
     $visible = [];
     foreach (array_filter($all, 'nav_can_see') as $item) {
         if (isset($item['children'])) {
@@ -188,9 +307,16 @@ function nav_items(): array
     return $visible;
 }
 
-/** True when the current user may see a nav item (by role). */
+/** True when the current user may see a nav item. */
 function nav_can_see(array $item): bool
 {
+    if (current_role() === ROLE_STAFF) {
+        if (empty($item['href'])) {
+            return true;
+        }
+        return in_array($item['href'], staff_allowed_pages(), true);
+    }
+
     if (empty($item['roles']) || is_admin()) {
         return true;
     }
@@ -205,25 +331,12 @@ function nav_is_active(string $href): bool
 
 /**
  * Which single nav item is the page you are on.
- *
- * It compares whole paths. It used to compare basenames, and ten
- * items in this menu end in "index.php" — dashboard, notifications,
- * proformas, invoices, delivery notes, credit notes, returns,
- * expenses, reports, users. Opening any one of them lit up all ten,
- * so "the highlighted link" meant nothing and you could not tell
- * where you were from the sidebar.
- *
- * Two items can still share a path and differ only by query string
- * (Products and Add Product are both view_products.php). So the
- * winner is the most specific match — the one that agrees with the
- * request on the most parameters — and the answer is computed once
- * for the whole menu rather than per item. That is what guarantees
- * exactly one link is ever highlighted, which is the entire point
- * of highlighting one.
+ * Matches exact paths + query params, plus declared detail sub-pages
+ * (e.g. patients/view.php highlights Patients).
  */
 function nav_active_href(): ?string
 {
-    static $answer = false;          // false = not worked out yet
+    static $answer = false;
     if ($answer !== false) {
         return $answer;
     }
@@ -235,35 +348,36 @@ function nav_active_href(): ?string
     $best      = null;
     $bestScore = -1;
 
-    foreach (nav_all_hrefs() as $href) {
-        $path = rtrim((string) parse_url(url($href), PHP_URL_PATH), '/');
-        if ($path !== $reqPath) {
-            continue;
-        }
-
-        // Every parameter the menu item names must match the request,
-        // or it is not this item — "Add Product" is view_products.php
-        // with new=1, and the plain products list is not it.
-        parse_str((string) parse_url($href, PHP_URL_QUERY), $navQuery);
-        $matched = 0;
-        foreach ($navQuery as $k => $v) {
-            if (!array_key_exists($k, $reqQuery) || (string) $reqQuery[$k] !== (string) $v) {
-                continue 2;
+    foreach (nav_all_entries() as $entry) {
+        $href = $entry['href'];
+        $candidates = array_merge([$href], $entry['match'] ?? []);
+        foreach ($candidates as $cand) {
+            $path = rtrim((string) parse_url(url($cand), PHP_URL_PATH), '/');
+            if ($path !== $reqPath) {
+                continue;
             }
-            $matched++;
-        }
-
-        if ($matched > $bestScore) {
-            $bestScore = $matched;
-            $best      = $href;
+            parse_str((string) parse_url($cand, PHP_URL_QUERY), $navQuery);
+            $matched = 0;
+            foreach ($navQuery as $k => $v) {
+                if (!array_key_exists($k, $reqQuery) || (string) $reqQuery[$k] !== (string) $v) {
+                    continue 2;
+                }
+                $matched++;
+            }
+            // Exact href match beats a sibling `match` fallback by +0.5
+            $score = ($cand === $href ? 1 : 0) + ($matched * 2);
+            if ($score > $bestScore) {
+                $bestScore = $score;
+                $best      = $href;
+            }
         }
     }
 
     return $answer = $best;
 }
 
-/** Every href in the menu, parents and children alike. */
-function nav_all_hrefs(): array
+/** Every nav entry with href + optional sibling match list. */
+function nav_all_entries(): array
 {
     static $flat = null;
     if ($flat !== null) {
@@ -272,15 +386,21 @@ function nav_all_hrefs(): array
     $flat = [];
     foreach (nav_items() as $item) {
         if (!empty($item['href'])) {
-            $flat[] = $item['href'];
+            $flat[] = ['href' => $item['href'], 'match' => $item['match'] ?? []];
         }
         foreach ($item['children'] ?? [] as $child) {
             if (!empty($child['href'])) {
-                $flat[] = $child['href'];
+                $flat[] = ['href' => $child['href'], 'match' => $child['match'] ?? []];
             }
         }
     }
     return $flat;
+}
+
+/** Every href in the menu, parents and children alike. */
+function nav_all_hrefs(): array
+{
+    return array_map(static fn(array $e): string => $e['href'], nav_all_entries());
 }
 
 /** True when any child of a parent item is the active page. */
@@ -294,23 +414,7 @@ function nav_group_active(array $item): bool
     return false;
 }
 
-/**
- * The same navigation, flattened into a list of destinations.
- *
- * One entry per page the signed-in user is allowed to reach, each
- * with the label it carries in the sidebar and the group it sits
- * under, so a quick-jump box can show "Sales · Quotes" and let
- * either word find it.
- *
- * Built from nav_items(), which is already filtered to their roles.
- * That is the point: the list cannot name a page that would answer
- * 403, and a module added to the sidebar appears here the same day
- * without anybody remembering to add it twice.
- *
- * These are links, not permissions. Every page still checks for
- * itself — a URL is not an authorisation, and this file must never
- * become the place that decides.
- */
+/** Flattened navigation for the Ctrl-K quick-jump palette. */
 function nav_flat(): array
 {
     $out = [];
@@ -318,7 +422,7 @@ function nav_flat(): array
         if (!empty($item['href'])) {
             $out[] = [
                 'label' => $item['label'],
-                'group' => '',
+                'group' => $item['section'] ?? '',
                 'href'  => url($item['href']),
             ];
         }

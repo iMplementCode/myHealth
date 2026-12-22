@@ -22,7 +22,7 @@ require_once __DIR__ . '/../../../includes/uploads.php';
 // Purchasing is a Manager's module: the menu has always hidden it
 // from everyone else, but hiding a link is not access control —
 // the page was reachable by anyone who knew the URL.
-require_role(ROLE_MANAGER);
+require_role(ROLE_MANAGER, ROLE_PHARMACIST);
 
 /* ── AJAX: create a purchase order (document builder) ─────── */
 // Totals are recalculated server-side; the browser's numbers are
@@ -80,7 +80,7 @@ if (is_post() && ($_POST['_action'] ?? '') === 'save') {
             json_response(['success' => false, 'message' => 'A selected product no longer exists.']);
         }
         $items[$pid] = ['qty' => $qty, 'price' => $price];
-        $subtotal   += $qty * $price;
+        $subtotal   += money_line_subtotal($qty, $price);
     }
     if (!$items) {
         json_response(['success' => false, 'message' => 'Add at least one product line.']);
@@ -207,7 +207,7 @@ if (is_post() && ($_POST['_action'] ?? '') === 'edit') {
             )]);
         }
         $items[$pid] = ['qty' => $qty, 'price' => $price];
-        $subtotal   += $qty * $price;
+        $subtotal   += money_line_subtotal($qty, $price);
     }
     if (!$items) {
         json_response(['success' => false, 'message' => 'A purchase order needs at least one product line.']);
@@ -735,7 +735,8 @@ if (wants_export()) {
                LEFT JOIN suppliers s ON s.supplier_id = po.supplier_id
                LEFT JOIN users u ON u.user_id = po.issued_by
              $whereSql
-             ORDER BY po.issue_date DESC, po.po_id DESC",
+             ORDER BY po.issue_date DESC, po.po_id DESC
+          LIMIT " . (EXPORT_ROW_CAP + 1),
             $params
         ),
         'total' => true,
@@ -1185,11 +1186,7 @@ $baseQuery = array_filter([
             <input type="text" name="notes" class="form-control">
         </div>
 
-        <p class="form-hint">
-            The money leaves the account you choose and appears in the cash book
-            straight away, under <strong>Paid to suppliers</strong> on the daily
-            position. What is left on the order stays under trade payables.
-        </p>
+        <p class="form-hint">The money leaves the account you choose and appears in the cash book straight away, under Paid to suppliers on the daily position.</p>
 
         <div class="form-actions">
             <button type="button" class="btn btn-ghost" data-modal-close>Cancel</button>
@@ -1340,11 +1337,7 @@ $baseQuery = array_filter([
         <input type="hidden" name="_action" value="accept_service">
         <input type="hidden" name="po_id" value="">
 
-        <p class="form-hint">
-            A service never arrives, so it never gets a goods received note.
-            Accepting the work is its equivalent: from this date the supplier
-            is owed for it and it can be paid.
-        </p>
+        <p class="form-hint">A service never arrives, so it never gets a goods received note.</p>
 
         <div class="form-group">
             <label class="form-label">Work accepted on <span class="req">*</span></label>
@@ -1359,11 +1352,7 @@ $baseQuery = array_filter([
         <?php if (column_exists('purchase_order_items', 'supplier_invoice_no')): ?>
         <fieldset class="form-fieldset">
             <legend>Their bill</legend>
-            <p class="form-hint">
-                What the supplier put on their invoice. Their reference, not
-                ours — it is what they will quote when they chase the payment,
-                and the VAT below is only claimable against it.
-            </p>
+            <p class="form-hint">What the supplier put on their invoice.</p>
 
             <div class="form-row">
                 <div class="form-group">
@@ -1382,11 +1371,7 @@ $baseQuery = array_filter([
                 <label class="form-label">VAT they charged</label>
                 <input type="number" name="tax_amount" class="form-control"
                        step="0.01" min="0" placeholder="leave blank if not known yet">
-                <span class="form-hint">
-                    The figure from their invoice, not what the order estimated.
-                    Left blank it is not claimed, and the VAT report lists the
-                    work as a claim you may be missing.
-                </span>
+                <span class="form-hint">The figure from their invoice, not what the order estimated.</span>
             </div>
         </fieldset>
         <?php endif; ?>

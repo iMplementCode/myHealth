@@ -37,7 +37,7 @@
 require_once __DIR__ . '/../../includes/bootstrap.php';
 require_once __DIR__ . '/../../includes/reports.php';
 require_once __DIR__ . '/../../includes/export.php';
-require_role(ROLE_MANAGER);
+require_role(ROLE_MANAGER, ROLE_PHARMACIST);
 require_tables('products');
 
 // Held-only is the default: a line at zero is worth nothing and
@@ -181,25 +181,6 @@ require __DIR__ . '/../../includes/header.php';
         <a class="btn btn-ghost" href="<?= e(url('reports/index.php')) ?>"><?= icon('grid') ?> All reports</a>
     </div>
 </form>
-
-<p class="form-hint u-pad">
-    <strong>Saleable</strong> means active and carrying a selling price — the
-    stock the business could actually turn into revenue. The gap between cost and
-    retail is <strong>margin not yet earned</strong>: nothing here has been sold,
-    so it is not profit and must not be added to one. <strong>Value at cost</strong>
-    is the figure that belongs on a balance sheet, and it is the one the
-    <a href="<?= e(url('finance/position.php')) ?>">daily position</a> carries.
-</p>
-
-<p class="form-hint u-pad">
-    <strong>Cost is what you actually paid</strong>, taken from the goods received
-    notes rather than from a price typed in once. The oldest stock is treated as
-    sold first, so what is on the shelf is costed at the most recent receipts:
-    buy 23 at 2,600, sell 13, then buy 15 at 3,400, and the 25 remaining are worth
-    <em>10 × 2,600 + 15 × 3,400 = 77,000</em> — an average of 3,080 each, not the
-    2,600 they started at. A cost marked <span class="badge badge--info">avg</span>
-    came from more than one price; hover it to see which receipts.
-</p>
 
 <div class="panel">
     <h2 class="panel-title u-pad">By category</h2>
@@ -368,32 +349,7 @@ require __DIR__ . '/../../includes/header.php';
 <?php endif; ?>
 
 <?php if ($unpricedActive > 0.005 || $inactiveHeld > 0.005): ?>
-    <p class="form-hint u-pad">
-        <strong>How this ties to the daily position.</strong> That page values
-        every <em>active</em> product, priced or not, so:
-        <br>
-        <?= e(money($totals['at_cost'])) ?> saleable
-        <?php if ($unpricedActive > 0.005): ?>
-            + <?= e(money($unpricedActive)) ?> active but unpriced
-        <?php endif; ?>
-        = <?= e(money($totals['at_cost'] + $unpricedActive)) ?> inventory on the daily position.
-        <?php if ($inactiveHeld > 0.005): ?>
-            A further <strong><?= e(money($inactiveHeld)) ?></strong> sits against
-            products marked <strong>not active</strong>, which appears in neither
-            figure — stock on a shelf that no report is counting is worth a look.
-        <?php endif; ?>
-    </p>
+    
 <?php endif; ?>
-
-<p class="form-hint u-pad">
-    Valued at what was paid for the units actually on the shelf, first-in
-    first-out, from the goods received notes. Until migration 035 this page used
-    one cost price per product — whatever was typed when the product was created —
-    so a price rise left the stock valued at the old figure and the balance sheet
-    short by the difference. Stock entered by hand at go-live has no receipt behind
-    it and is still valued at the cost typed on the product; hover a cost to see
-    whether that applies. See <a href="<?= e(url('reports/index.php')) ?>">the
-    reports index</a> and INVENTORY.md.
-</p>
 
 <?php require __DIR__ . '/../../includes/footer.php'; ?>

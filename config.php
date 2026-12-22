@@ -202,10 +202,10 @@ if (!defined('DB_PORT')) {
     define('DB_PORT', env('DB_PORT', '5432'));
 }
 if (!defined('DB_NAME')) {
-    define('DB_NAME', env('DB_NAME', env('DB_DATABASE', 'runai_technologies')));
+    define('DB_NAME', env('DB_NAME', env('DB_DATABASE', 'myhealth')));
 }
 if (!defined('DB_USER')) {
-    define('DB_USER', env('DB_USER', env('DB_USERNAME', 'runai_app')));
+    define('DB_USER', env('DB_USER', env('DB_USERNAME', 'myhealth_app')));
 }
 if (!defined('DB_PASS')) {
     define('DB_PASS', env('DB_PASS', env('DB_PASSWORD', '')));
@@ -217,7 +217,7 @@ define('APP_ENV', env('APP_ENV', 'production'));   // production | development
 define('APP_DEBUG', filter_var(env('APP_DEBUG', 'false'), FILTER_VALIDATE_BOOL));
 
 // ─── Security / Session ──────────────────────────────────────
-define('SESSION_NAME', 'IMPLEMENT_ERP_SESS');
+define('SESSION_NAME', 'MYHEALTH_SESS');
 
 // Idle timeout. A till or a stock desk is often left unattended in
 // front of whoever walks past, so the default is deliberately short.
@@ -293,15 +293,32 @@ define('ORDER_INTAKE_MAX_QUANTITY', max(1, (int) env('ORDER_INTAKE_MAX_QUANTITY'
 
 // ─── Branding ────────────────────────────────────────────────
 // Primary brand colour used on printed documents (company name,
-// document title, grand total). Matches the app's primary accent.
-define('BRAND_COLOR', env('BRAND_COLOR', '#29c5f0'));
+// document title, grand total). Matches the app's clinical teal primary.
+define('BRAND_COLOR', env('BRAND_COLOR', '#0f766e'));
 
 // ─── Roles ───────────────────────────────────────────────────
 // Canonical role names used for role-based access control.
 // These mirror the `roles` table seeded by the migrations.
 define('ROLE_ADMIN', 'Administrator');
 define('ROLE_MANAGER', 'Manager');
+define('ROLE_PHARMACIST', 'Pharmacist');
+define('ROLE_CLINICIAN', 'Clinician');
+define('ROLE_NURSE', 'Nurse');
+define('ROLE_LAB', 'Lab Technician');
+define('ROLE_RECEPTIONIST', 'Receptionist');
 define('ROLE_SALES', 'Salesperson');
+
+//  The first role that is meant to see LESS than a salesperson.
+//  Somebody who works here, applies for leave and has no business
+//  with the till, the stock, the patients or the cash book.
+//
+//  Most pages in this application carry no role guard, which was
+//  correct while every role was trusted with the shop floor. This
+//  one is not, so it does not rely on pages remembering to say so:
+//  staff_area_guard() in includes/auth.php allows an explicit list
+//  of pages and refuses the rest, which means a page added next
+//  year is closed to this role without anybody being reminded.
+define('ROLE_STAFF', 'Staff');
 
 // ─── Uploads ─────────────────────────────────────────────────
 // Served, so it lives under the document root — but the .htaccess

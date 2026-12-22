@@ -355,21 +355,4 @@ $orderQuery = array_filter(['from' => $from, 'to' => $to, 'q' => $search,
     </div>
 </div>
 
-<p class="form-hint u-pad">
-    <strong>Revenue is invoiced less credited</strong>, because a credit note
-    gives the money back to the customer — the sale was reversed and it is not
-    revenue. Both tables and every card are <strong>net of VAT</strong>: tax is
-    collected for the revenue authority and was never the business's money.
-    Goods that came back are out of the quantity and out of the cost too; a
-    <em>money only</em> credit note is a price correction, so the customer keeps
-    the item and only the money comes off.
-    Margin uses what the goods cost <em>on the day they were invoiced</em>, recorded
-    on the line since migration 049, so it no longer moves when a buying price is
-    updated.<?php $est = array_sum(array_map(fn($r) => (int) ($r['estimated_lines'] ?? 0), $products));
-    if ($est > 0): ?>
-    <?= e(num($est)) ?> line<?= $est === 1 ? '' : 's' ?> in this period predate that and
-    still fall back to today's cost price.<?php endif; ?>
-    Open a product to see every receipt, every sale and what it has made.
-</p>
-
 <?php require __DIR__ . '/../../includes/footer.php'; ?>

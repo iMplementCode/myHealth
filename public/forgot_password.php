@@ -20,7 +20,7 @@ require_once __DIR__ . '/../includes/password_reset.php';
 require_once __DIR__ . '/../includes/public_ui.php';
 
 if (auth_check()) {
-    redirect('dashboard/index.php');
+    redirect(default_landing_page());
 }
 
 $message   = null;
@@ -48,6 +48,7 @@ $year = date('Y');
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="theme-color" content="#060911">
     <title>Reset your password · <?= e(APP_NAME) ?></title>
+    <?= public_favicon_tag() ?>
     <link rel="stylesheet" href="<?= e(asset('assets/css/style.css')) ?>">
     <link rel="stylesheet" href="<?= e(asset('assets/css/forms.css')) ?>">
     <link rel="stylesheet" href="<?= e(asset('assets/css/public.css')) ?>">

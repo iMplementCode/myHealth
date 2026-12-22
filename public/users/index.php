@@ -49,6 +49,7 @@ $roles = db_all("SELECT role_id, name FROM roles ORDER BY name");
 $pageTitle    = 'Users';
 $pageSubtitle = 'Manage accounts, roles and access';
 $pageStyles   = ['forms.css'];
+$pageScripts  = ['user_form.js'];
 $breadcrumbs  = [['label' => 'Users']];
 $me           = current_user();
 
@@ -185,7 +186,15 @@ require __DIR__ . '/../../includes/header.php';
                 <input type="email" name="email" class="form-control" required>
             </div>
             <div class="form-group">
-                <label class="form-label">Username <span class="opt">(optional)</span></label>
+                <div class="field-head">
+                    <label class="form-label">Username <span class="opt">(optional)</span></label>
+                    <span class="field-actions">
+                        <button type="button" class="field-action-btn" data-gen-username="name"
+                                title="Generate a unique username from first &amp; last name">From name</button>
+                        <button type="button" class="field-action-btn" data-gen-username="email"
+                                title="Generate a unique username from email">From email</button>
+                    </span>
+                </div>
                 <input type="text" name="username" class="form-control" autocomplete="off">
             </div>
         </div>
@@ -206,12 +215,29 @@ require __DIR__ . '/../../includes/header.php';
         </div>
         <div class="form-grid-2">
             <div class="form-group">
-                <label class="form-label">Password <span class="req">*</span></label>
-                <input type="password" name="password" class="form-control" required minlength="8">
+                <div class="field-head">
+                    <label class="form-label">Password <span class="req">*</span></label>
+                    <span class="field-actions">
+                        <button type="button" class="field-action-btn" data-gen-password
+                                title="Generate a strong random password">Generate</button>
+                        <button type="button" class="field-action-btn" data-copy-password
+                                title="Copy password to clipboard" hidden>Copy</button>
+                    </span>
+                </div>
+                <div class="input-affix">
+                    <input type="password" name="password" class="form-control" required
+                           autocomplete="new-password" minlength="<?= (int) PASSWORD_MIN_LENGTH ?>">
+                    <button type="button" class="affix-btn" data-toggle-password="password" aria-label="Show password">Show</button>
+                </div>
+                <span class="hint">Minimum <?= (int) PASSWORD_MIN_LENGTH ?> characters.</span>
             </div>
             <div class="form-group">
                 <label class="form-label">Confirm password <span class="req">*</span></label>
-                <input type="password" name="confirm_password" class="form-control" required minlength="8">
+                <div class="input-affix">
+                    <input type="password" name="confirm_password" class="form-control" required
+                           autocomplete="new-password" minlength="<?= (int) PASSWORD_MIN_LENGTH ?>">
+                    <button type="button" class="affix-btn" data-toggle-password="confirm_password" aria-label="Show confirm password">Show</button>
+                </div>
             </div>
         </div>
         <div class="form-group">

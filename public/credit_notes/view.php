@@ -27,6 +27,8 @@ require_once __DIR__ . '/../../includes/uploads.php';
 require_role(ROLE_MANAGER);
 require_tables('credit_notes', 'credit_note_items', 'customer_refunds');
 
+use MyHealth\Core\Documents\ClinicalPdfRenderer;
+
 /* ── AJAX: disburse a refund ────────────────────────────────── */
 if (is_post() && ($_POST['_action'] ?? '') === 'refund') {
     if (!csrf_verify($_POST['csrf_token'] ?? null)) {
@@ -332,10 +334,10 @@ require __DIR__ . '/../../includes/header.php';
 <div class="panel">
     <div class="panel-head"><h2>Lines credited</h2></div>
     <div class="table-wrap">
-        <table class="data-table">
+        <table class="data-table doc-items">
             <thead>
                 <tr>
-                    <th>Product</th><th>SKU</th>
+                    <th>Item / Description</th>
                     <th class="ta-right">Quantity</th>
                     <th class="ta-right">Unit price</th>
                     <th class="ta-right">Unit cost</th>
@@ -345,26 +347,25 @@ require __DIR__ . '/../../includes/header.php';
             <tbody>
                 <?php foreach ($items as $it): ?>
                     <tr>
-                        <td><?= e($it['product_name']) ?></td>
-                        <td class="cell-muted"><?= e($it['sku'] ?: '—') ?></td>
-                        <td class="ta-right"><?= e(num($it['quantity'], 2)) ?></td>
+                        <td><strong><?= e(ClinicalPdfRenderer::formatProductLabel($it)) ?></strong></td>
+                        <td class="ta-right"><?= e(ClinicalPdfRenderer::formatQty((float) $it['quantity'], $it['uom_abbr'] ?? null)) ?></td>
                         <td class="ta-right"><?= e(money($it['unit_price'])) ?></td>
                         <td class="ta-right cell-muted"><?= e(money($it['unit_cost'])) ?></td>
                         <td class="ta-right"><strong><?= e(money($it['subtotal'])) ?></strong></td>
                     </tr>
                 <?php endforeach; ?>
                 <tr class="position-subtotal">
-                    <td colspan="5">Subtotal</td>
+                    <td colspan="4">Subtotal</td>
                     <td class="ta-right"><?= e(money($cn['subtotal'])) ?></td>
                 </tr>
                 <?php if ((float) $cn['tax_amount'] > 0.005): ?>
                     <tr class="position-subtotal">
-                        <td colspan="5">Tax</td>
+                        <td colspan="4">Tax</td>
                         <td class="ta-right"><?= e(money($cn['tax_amount'])) ?></td>
                     </tr>
                 <?php endif; ?>
                 <tr class="position-valuation">
-                    <td colspan="5">Total credited</td>
+                    <td colspan="4">Total credited</td>
                     <td class="ta-right"><?= e(money($cn['total_amount'])) ?></td>
                 </tr>
             </tbody>
@@ -410,10 +411,7 @@ require __DIR__ . '/../../includes/header.php';
         <input type="hidden" name="_action" value="refund">
         <input type="hidden" name="credit_note_id" value="">
 
-        <p class="form-hint">
-            The customer paid for goods they have now returned, so this money is
-            no longer the business's. Paying it back clears the liability.
-        </p>
+        <p class="form-hint">The customer paid for goods they have now returned, so this money is no longer the business's.</p>
 
         <div class="form-grid-2">
             <div class="form-group">

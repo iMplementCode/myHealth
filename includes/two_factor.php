@@ -132,17 +132,38 @@ function two_factor_begin(array $user): array
     unset($code);
 
     if (!$sent['sent']) {
-        /*  Undo the pending state rather than leaving somebody at a
-         *  code box for a code that is not coming. The reason goes
-         *  to the log, not to the screen. */
-        db_run("UPDATE login_codes SET consumed_at = NOW()
-                 WHERE user_id = :u AND consumed_at IS NULL",
-               [':u' => (int) $user['user_id']]);
+        /*  The code stays live and the sign-in stays pending, which
+         *  is a change from throwing both away.
+         *
+         *  Throwing them away left somebody at the sign-in form with
+         *  a correct password and no road forward at all — and when
+         *  the mail server is the thing that is broken, that is every
+         *  member of staff at once, with no way back in short of
+         *  editing the database. There are no backup codes here.
+         *
+         *  Staying pending gives them somewhere to be, and gives an
+         *  administrator with a shell somewhere to send them:
+         *  deploy/two-factor-code.php issues a code and prints it.
+         *  The password was already correct before any of this, so
+         *  waiting at the code box reveals nothing a failed sign-in
+         *  did not, and the code itself is still required.
+         *
+         *  The reason goes to the log; the screen gets a sentence
+         *  that says what to do.                                   */
         audit_log('auth.2fa_send_failed', 'users', (int) $user['user_id'],
                   ['ip' => client_ip(), 'error' => $sent['error']]);
-        return ['sent' => false,
-                'message' => 'We could not send your sign-in code. Please try again, '
-                           . 'or contact an administrator if it keeps happening.'];
+
+        $_SESSION[TWO_FACTOR_SESSION_KEY] = [
+            'user_id'  => (int) $user['user_id'],
+            'started'  => time(),
+            'resent'   => time(),
+            'remember' => false,
+        ];
+
+        return ['sent'    => false,
+                'pending' => true,
+                'message' => 'We could not email your sign-in code. Try Resend, or ask '
+                           . 'an administrator to issue one from the server.'];
     }
 
     $_SESSION[TWO_FACTOR_SESSION_KEY] = [
@@ -244,53 +265,90 @@ function two_factor_verify(string $given): array
     }
     $userId = (int) $pending['user_id'];
 
-    /*  Looked up by the pending user, never by the code. Searching
-     *  for a row that matches the digits would let somebody present
-     *  a code that was issued to a different account entirely. */
-    $row = db_one(
-        "SELECT code_id, code_hash, attempts, expires_at, consumed_at
-           FROM login_codes
-          WHERE user_id = :u AND consumed_at IS NULL AND expires_at > NOW()
-          ORDER BY code_id DESC LIMIT 1",
-        [':u' => $userId]
-    );
-
     $given = preg_replace('/\D+/', '', $given) ?? '';
 
-    if (!$row) {
-        audit_log('auth.2fa_failed', 'users', $userId,
-                  ['ip' => client_ip(), 'why' => 'no live code']);
+    /*  Verify and consume inside a single database transaction with a
+     *  FOR UPDATE row lock so concurrent requests cannot race past
+     *  TWO_FACTOR_MAX_ATTEMPTS or double-spend one verification code. */
+    $pdo = db();
+    $pdo->beginTransaction();
+    try {
+        /*  Looked up by the pending user, never by the code. Searching
+         *  for a row that matches the digits would let somebody present
+         *  a code that was issued to a different account entirely. */
+        $row = db_one(
+            "SELECT code_id, code_hash, attempts, expires_at, consumed_at
+               FROM login_codes
+              WHERE user_id = :u AND consumed_at IS NULL AND expires_at > NOW()
+              ORDER BY code_id DESC LIMIT 1
+              FOR UPDATE",
+            [':u' => $userId]
+        );
+
+        if (!$row) {
+            $pdo->commit();
+            audit_log('auth.2fa_failed', 'users', $userId,
+                      ['ip' => client_ip(), 'why' => 'no live code']);
+            return ['success' => false,
+                    'message' => 'That code has expired. Ask for a new one below.'];
+        }
+
+        if ((int) $row['attempts'] >= TWO_FACTOR_MAX_ATTEMPTS) {
+            db_run("UPDATE login_codes SET consumed_at = NOW() WHERE code_id = :c",
+                   [':c' => (int) $row['code_id']]);
+            $pdo->commit();
+            two_factor_abandon();
+            audit_log('auth.2fa_burned', 'users', $userId, ['ip' => client_ip()]);
+            return ['success' => false,
+                    'message' => 'Too many wrong codes. Please enter your password again.'];
+        }
+
+        // Counted before it is checked. A process killed mid-verify
+        // must not hand back a free guess.
+        $newAttempts = (int) $row['attempts'] + 1;
+        db_run("UPDATE login_codes SET attempts = :a WHERE code_id = :c",
+               [':a' => $newAttempts, ':c' => (int) $row['code_id']]);
+
+        if ($given === '' || !password_verify($given, $row['code_hash'])) {
+            if ($newAttempts >= TWO_FACTOR_MAX_ATTEMPTS) {
+                db_run("UPDATE login_codes SET consumed_at = NOW() WHERE code_id = :c",
+                       [':c' => (int) $row['code_id']]);
+            }
+            $pdo->commit();
+            $left = max(0, TWO_FACTOR_MAX_ATTEMPTS - $newAttempts);
+            if ($left === 0) {
+                two_factor_abandon();
+            }
+            audit_log('auth.2fa_failed', 'users', $userId,
+                      ['ip' => client_ip(), 'why' => 'wrong code', 'left' => $left]);
+            return ['success' => false, 'message' => $left > 0
+                ? 'That code is not right. ' . $left . ' attempt' . ($left === 1 ? '' : 's') . ' left.'
+                : 'That code is not right, and that was the last attempt.'];
+        }
+
+        // Right. Spend it atomically inside the lock before the session
+        // exists, so a concurrent request or mid-flight failure cannot
+        // leave a code that still works.
+        $spent = db_run(
+            "UPDATE login_codes SET consumed_at = NOW()
+              WHERE code_id = :c AND consumed_at IS NULL",
+            [':c' => (int) $row['code_id']]
+        );
+        if ($spent->rowCount() !== 1) {
+            $pdo->rollBack();
+            return ['success' => false,
+                    'message' => 'That code has already been used. Please sign in again.'];
+        }
+
+        $pdo->commit();
+    } catch (Throwable $e) {
+        if ($pdo->inTransaction()) {
+            $pdo->rollBack();
+        }
+        error_log('[2FA] verify transaction failed: ' . $e->getMessage());
         return ['success' => false,
-                'message' => 'That code has expired. Ask for a new one below.'];
+                'message' => 'Could not verify the code right now. Please try again.'];
     }
-
-    if ((int) $row['attempts'] >= TWO_FACTOR_MAX_ATTEMPTS) {
-        db_run("UPDATE login_codes SET consumed_at = NOW() WHERE code_id = :c",
-               [':c' => (int) $row['code_id']]);
-        two_factor_abandon();
-        audit_log('auth.2fa_burned', 'users', $userId, ['ip' => client_ip()]);
-        return ['success' => false,
-                'message' => 'Too many wrong codes. Please enter your password again.'];
-    }
-
-    // Counted before it is checked. A process killed mid-verify
-    // must not hand back a free guess.
-    db_run("UPDATE login_codes SET attempts = attempts + 1 WHERE code_id = :c",
-           [':c' => (int) $row['code_id']]);
-
-    if ($given === '' || !password_verify($given, $row['code_hash'])) {
-        $left = TWO_FACTOR_MAX_ATTEMPTS - ((int) $row['attempts'] + 1);
-        audit_log('auth.2fa_failed', 'users', $userId,
-                  ['ip' => client_ip(), 'why' => 'wrong code', 'left' => $left]);
-        return ['success' => false, 'message' => $left > 0
-            ? 'That code is not right. ' . $left . ' attempt' . ($left === 1 ? '' : 's') . ' left.'
-            : 'That code is not right, and that was the last attempt.'];
-    }
-
-    // Right. Spend it before the session exists, so a failure from
-    // here on cannot leave a code that still works.
-    db_run("UPDATE login_codes SET consumed_at = NOW() WHERE code_id = :c",
-           [':c' => (int) $row['code_id']]);
 
     $user = db_one(
         "SELECT u.user_id, u.first_name, u.last_name, u.email, u.username,

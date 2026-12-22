@@ -158,7 +158,32 @@ function asset(string $path): string
 /** Send a redirect to an app path and stop execution. */
 function redirect(string $path): void
 {
-    header('Location: ' . url($path));
+    /*  The last gate before a Location header. Every caller in the
+     *  application passes a literal internal path, and the one that
+     *  does not — sign-in, returning somebody to where they were —
+     *  has already run its target through login_safe_target(). This
+     *  is here for the caller that has not been written yet.
+     *
+     *  Two things make a path leave the site. A backslash, because
+     *  browsers read it as a forward slash, so "/\evil.example"
+     *  becomes "//evil.example"; and a leading "//", which is a URL
+     *  to another host that merely looks like a path. Either one is
+     *  refused outright rather than cleaned up: a redirect nobody
+     *  meant to write is a bug, and following it somewhere
+     *  unexpected is worse than landing on the dashboard.
+     *
+     *  Served at the root of a domain APP_URL is empty, so url()
+     *  adds no prefix to hide behind — the check has to be on the
+     *  finished header, not on the argument.                       */
+    $location = url($path);
+
+    if (str_contains($location, '\\')
+        || preg_match('#^/{2,}#', $location) === 1) {
+        error_log('[SECURITY] Refused an off-site redirect to: ' . $location);
+        $location = url('dashboard/index.php');
+    }
+
+    header('Location: ' . $location);
     exit;
 }
 
@@ -493,14 +518,83 @@ function initials(string $name): string
  *  Pagination
  * ──────────────────────────────────────────────────────────── */
 
-/** True when a table exists in the connected database. */
+/**
+ * True when a table exists in the connected database.
+ *
+ * Cached per request, for the same reason column_exists() below is:
+ * a table cannot appear or disappear part way through rendering a
+ * page, so asking the catalogue twice is asking a question whose
+ * answer is already known.
+ *
+ * It was worth measuring rather than assuming. With every statement
+ * logged, one dashboard render ran this query eighteen times, and
+ * asked about only twelve distinct tables — the notification
+ * scanner, the session store, the company letterhead and the
+ * dashboard panels all guard themselves this way, and several ask
+ * about the same table. Six of the eighteen were a round trip to
+ * re-learn something already known, on every page, for every user.
+ *
+ * The remaining twelve are twelve different tables, so this cache
+ * cannot help them within one request. They are not cached across
+ * requests on purpose: that answer changes when a migration runs,
+ * and a stale "no" would leave a page insisting a table is missing
+ * until the process recycled.
+ *
+ * A failed lookup is deliberately NOT cached. The catch is there for
+ * a database that has gone away mid-request, and remembering "no"
+ * from a connection error would turn one blip into a page that
+ * claims every table is missing.
+ */
 function table_exists(string $table): bool
 {
-    try {
-        return db_value("SELECT to_regclass(:t) IS NOT NULL", [':t' => $table]) === true;
-    } catch (Throwable $e) {
-        return false;
+    static $all = null;
+
+    /*  One query for the whole schema, not one per table asked about.
+     *
+     *  This used to be a to_regclass() round trip the first time each
+     *  table came up. The cache below made it once per table per
+     *  request rather than once per call, which was the right fix for
+     *  the repeats — but it left the count tracking the number of
+     *  DISTINCT tables guarded, and that number grew. The dashboard
+     *  alone reached seventeen of them: seventeen round trips, a
+     *  third of everything that page asked the database, to learn
+     *  something one query answers in full.
+     *
+     *  Freshness is unchanged, which is the point. The list is still
+     *  built per request and never carried between them, so a
+     *  migration that adds a table is visible on the next request
+     *  exactly as before — the old comment's objection to caching
+     *  across requests still stands and this does not do it.
+     *
+     *  A failed lookup is still not cached: $all stays null, so the
+     *  next call tries again. Remembering "no" from a connection that
+     *  had gone away would turn one blip into a page insisting every
+     *  table is missing.
+     */
+    if ($all === null) {
+        try {
+            $rows = db_all(
+                "SELECT c.relname
+                   FROM pg_class c
+                   JOIN pg_namespace n ON n.oid = c.relnamespace
+                  WHERE c.relkind IN ('r', 'v', 'm', 'p', 'f')
+                    AND n.nspname = ANY (current_schemas(false))"
+            );
+        } catch (Throwable $e) {
+            return false;
+        }
+        $all = [];
+        foreach ($rows as $r) {
+            $all[$r['relname']] = true;
+        }
     }
+
+    //  Callers pass a bare name; a schema-qualified one is matched on
+    //  its last part, which is what to_regclass() resolved to anyway
+    //  for anything on the search path.
+    $name = str_contains($table, '.') ? substr(strrchr($table, '.'), 1) : $table;
+
+    return isset($all[$name]);
 }
 
 /**
@@ -525,9 +619,23 @@ function column_exists(string $table, string $column): bool
 
     if (!array_key_exists($key, $seen)) {
         try {
+            /*  pg_attribute rather than information_schema.columns.
+             *  The information_schema views are defined over half a
+             *  dozen catalogs with privilege checks folded in, and
+             *  this question needs none of that: measured at 2.0 ms
+             *  a probe against 0.39 ms here, for the same answers on
+             *  every column checked, present and absent alike. */
             $seen[$key] = db_value(
-                "SELECT EXISTS (SELECT 1 FROM information_schema.columns
-                                 WHERE table_name = :t AND column_name = :c)",
+                "SELECT EXISTS (
+                    SELECT 1
+                      FROM pg_attribute a
+                      JOIN pg_class     c ON c.oid = a.attrelid
+                      JOIN pg_namespace n ON n.oid = c.relnamespace
+                     WHERE c.relname = :t
+                       AND a.attname = :c
+                       AND a.attnum > 0
+                       AND NOT a.attisdropped
+                       AND n.nspname = ANY (current_schemas(false)))",
                 [':t' => $table, ':c' => $column]
             ) === true;
         } catch (Throwable $e) {
@@ -569,6 +677,58 @@ function require_tables(string ...$tables): void
  * changing it is a one-line change rather than a hunt through
  * twenty files.
  */
+/* ─────────────────────────────────────────────────────────────
+ *  Money, at the precision the columns actually hold
+ * ────────────────────────────────────────────────────────────
+ *  Every line table in this system stores its subtotal as a
+ *  GENERATED ALWAYS column — invoice_items, quote_items,
+ *  sales_order_items, credit_note_items, purchase_order_items,
+ *  grn_items and debit_note_items all compute
+ *  (quantity * unit_price) - discount and store the result in a
+ *  numeric(_,2). So the database rounds the quantity to three
+ *  places and the price to two BEFORE it multiplies, and rounds
+ *  the product again on the way in.
+ *
+ *  Eight places in this application added up a document total in
+ *  PHP from the values as typed, which are not those values. The
+ *  two answers differ whenever a line needs a third decimal place,
+ *  and a document whose lines do not sum to its total is a dispute
+ *  with a customer, not a rounding curiosity. Measured on the
+ *  till: 3 @ 33.335 billed 100.01 against a single line reading
+ *  100.02, and an eight-line sale was out by 0.12.
+ *
+ *  So the arithmetic is done here, once, the way the database does
+ *  it. Where a value is already at the right scale this changes
+ *  nothing; where it is not, the figure billed is the sum of the
+ *  figures stored.
+ * ──────────────────────────────────────────────────────────── */
+
+/** Decimal places for money columns, and for quantity columns. */
+const MONEY_DP = 2;
+const QTY_DP   = 3;
+
+/** Round a money figure to the precision a money column holds. */
+function money_round(float $amount): float
+{
+    return round($amount, MONEY_DP);
+}
+
+/** Round a quantity to the precision a quantity column holds. */
+function qty_round(float $quantity): float
+{
+    return round($quantity, QTY_DP);
+}
+
+/**
+ * One line's subtotal, rounded exactly as the generated column
+ * will round it, so a total summed from these matches the stored
+ * lines rather than approximating them.
+ */
+function money_line_subtotal(float $quantity, float $price, float $discount = 0.0): float
+{
+    return money_round(qty_round($quantity) * money_round($price) - money_round($discount));
+}
+
 const PER_PAGE_DEFAULT = 10;
 
 /** Largest page a user may ask for, so a URL cannot fetch everything. */

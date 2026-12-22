@@ -179,13 +179,15 @@ function credit_note_row(?int $id): ?array
     );
 }
 
-/** The lines of a credit note, with product names. */
+/** The lines of a credit note, with clinical product names (strength & UoM). */
 function credit_note_items(int $creditNoteId): array
 {
+    $pSql = \MyHealth\Core\Documents\ClinicalPdfRenderer::productColumnsSql('p', 'uom');
     return db_all(
-        "SELECT ci.*, p.name AS product_name, p.sku
+        "SELECT ci.*, p.name AS product_name, p.sku{$pSql['select']}
            FROM credit_note_items ci
            JOIN products p ON p.product_id = ci.product_id
+           {$pSql['join']}
           WHERE ci.credit_note_id = :id
           ORDER BY ci.cn_item_id",
         [':id' => $creditNoteId]
@@ -339,14 +341,16 @@ function return_note_row(?int $id): ?array
     );
 }
 
-/** The lines of a return note, with product names and shortfall. */
+/** The lines of a return note, with clinical product names (strength & UoM) and shortfall. */
 function return_note_items(int $returnId): array
 {
+    $pSql = \MyHealth\Core\Documents\ClinicalPdfRenderer::productColumnsSql('p', 'uom');
     return db_all(
-        "SELECT ri.*, p.name AS product_name, p.sku,
+        "SELECT ri.*, p.name AS product_name, p.sku{$pSql['select']},
                 ri.quantity_expected - ri.quantity_received AS shortfall
            FROM goods_return_items ri
            JOIN products p ON p.product_id = ri.product_id
+           {$pSql['join']}
           WHERE ri.grn_return_id = :id
           ORDER BY ri.return_item_id",
         [':id' => $returnId]
@@ -425,9 +429,9 @@ function return_shortfall_value(array $lines): float
 {
     $total = 0.0;
     foreach ($lines as $l) {
-        $total += (float) $l['quantity'] * (float) $l['unit_price'];
+        $total += money_line_subtotal((float) $l['quantity'], (float) $l['unit_price']);
     }
-    return round($total, 2);
+    return money_round($total);
 }
 
 /** Status tones shared by the credit-note and return-note lists. */

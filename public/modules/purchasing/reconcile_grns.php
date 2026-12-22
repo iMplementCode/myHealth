@@ -392,16 +392,7 @@ require __DIR__ . '/../../../includes/header.php';
             Every receipt put its goods on the shelf. Nothing missing.
         </p>
     <?php else: ?>
-        <p class="form-hint u-pad">
-            A receipt exists to take goods into stock, and every one now writes the
-            balance and its stock-ledger movement in a single transaction — the
-            receiving screen refuses to save unless both went in. These predate that
-            rule. The system cannot tell whether the goods reached the shelf and only
-            the record is missing, or whether they never arrived on the books at all,
-            so it asks: <strong>Take into stock</strong> adds the quantity and records
-            the movement; <strong>Already on the shelf</strong> records the movement
-            alone. Count it before choosing.
-        </p>
+        
         <div class="table-wrap">
             <table class="data-table">
                 <thead>
@@ -470,15 +461,6 @@ require __DIR__ . '/../../../includes/header.php';
         </p>
     </div>
 <?php else: ?>
-    <p class="form-hint u-pad">
-        Each of these has a receipt saying something its order does not, which is
-        what makes the daily position read <em>paid for and not received</em> while
-        the stock is on the shelf. <strong>Reconcile</strong> brings the order into
-        line with what the receipt says arrived — adding the items that were never
-        ordered at the price they were charged, and raising any quantity that came
-        in over. It never changes the receipt: what arrived is a fact, and the
-        order is the document that was wrong about it.
-    </p>
 
     <div class="panel">
         <div class="table-wrap">
@@ -539,12 +521,6 @@ require __DIR__ . '/../../../includes/header.php';
         </div>
     </div>
 
-    <p class="form-hint u-pad">
-        Afterwards the order, the receipt and what you owe all agree:
-        <strong>owed = received − paid</strong>. An order received for 21,000 and
-        paid 15,000 shows 6,000 still owed, which is the money you actually have
-        to find — not a prepayment, and not nothing.
-    </p>
 <?php endif; ?>
 
 <?php require __DIR__ . '/../../../includes/footer.php'; ?>
