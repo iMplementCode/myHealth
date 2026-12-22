@@ -18,6 +18,7 @@
 define('APP_PUBLIC_PAGE', true);
 require_once __DIR__ . '/../includes/bootstrap.php';
 require_once __DIR__ . '/../includes/password_reset.php';
+require_once __DIR__ . '/../includes/public_ui.php';
 
 if (auth_check()) {
     redirect(default_landing_page());
@@ -53,16 +54,17 @@ if (is_post() && $valid) {
 $year = date('Y');
 ?>
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-theme="dark">
 
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <meta name="theme-color" content="#0f766e">
+    <meta name="theme-color" content="#060911">
     <title>Set a new password · <?= e(APP_NAME) ?></title>
-    <script nonce="<?= csp_nonce() ?>">(function(){try{if(localStorage.getItem('myhealth-theme')==='dark'){document.documentElement.setAttribute('data-theme','dark');}}catch(e){}})();</script>
+    <?= public_favicon_tag() ?>
     <link rel="stylesheet" href="<?= e(asset('assets/css/style.css')) ?>">
     <link rel="stylesheet" href="<?= e(asset('assets/css/forms.css')) ?>">
+    <link rel="stylesheet" href="<?= e(asset('assets/css/public.css')) ?>">
     <?php /* A reset link must never travel to another site in a
              Referer header, and must not be indexed if it somehow
              ends up somewhere public. */ ?>
@@ -70,20 +72,14 @@ $year = date('Y');
     <meta name="robots" content="noindex, nofollow">
 </head>
 
-<body class="auth-body">
+<body class="auth-body mh-public mh-auth-page">
     <div class="auth-wrap">
-        <div class="auth-card">
-            <div class="auth-brand">
-                <span class="brand-mark brand-mark--lg" aria-hidden="true">
-                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 3h6v6h6v6h-6v6H9v-6H3V9h6V3z"/></svg>
-                </span>
-                <span class="auth-brand-text">
-                    <span class="auth-brand-name">my<span class="brand-accent">Health</span></span>
-                    <span class="auth-brand-sub">Pharmacy &amp; Hospital Management</span>
-                </span>
-            </div>
+        <div class="mh-auth-card">
+            <a href="<?= e(url('index.php')) ?>" class="mh-auth-brand-link" aria-label="<?= e(APP_NAME) ?> home">
+                <?= public_brand_mark('lg', 'Hospital & Pharmacy ERP') ?>
+            </a>
 
-            <h1 class="auth-title">Set a new password</h1>
+            <h1 class="mh-auth-title">Set a new password</h1>
 
             <?php if ($message !== null): ?>
                 <div class="alert alert--<?= $isError ? 'error' : 'success' ?>" role="status">
@@ -112,7 +108,7 @@ $year = date('Y');
                     you will be signed out.
                 </p>
 
-                <form method="POST" autocomplete="off">
+                <form method="POST" autocomplete="off" class="auth-form">
                     <?= csrf_field() ?>
                     <input type="hidden" name="t" value="<?= e($token) ?>">
 
@@ -138,14 +134,14 @@ $year = date('Y');
             <?php endif; ?>
 
             <p class="auth-alt">
-                <a href="<?= e(url('login.php')) ?>">Back to sign in</a>
+                <a class="auth-link" href="<?= e(url('login.php')) ?>">Back to sign in</a>
             </p>
         </div>
 
-        <p class="auth-foot">&copy; <?= $year ?> <?= e(APP_NAME) ?> · All rights reserved</p>
+        <p class="auth-foot">&copy; <?= $year ?> <?= e(APP_NAME) ?> &middot; Hospital &amp; Pharmacy Management &middot; All rights reserved</p>
     </div>
 
-    <script src="<?= e(url('assets/js/app.js')) ?>" defer></script>
+    <script src="<?= e(asset('assets/js/app.js')) ?>" defer></script>
 </body>
 
 </html>
