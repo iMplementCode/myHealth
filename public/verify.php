@@ -18,6 +18,7 @@
 // Reachable without a session: this is the sign-in flow itself.
 define('APP_PUBLIC_PAGE', true);
 require_once __DIR__ . '/../includes/bootstrap.php';
+require_once __DIR__ . '/../includes/public_ui.php';
 
 // Already through? Nothing to do here.
 if (auth_check()) {
@@ -112,30 +113,27 @@ $minutes = (int) ceil(TWO_FACTOR_CODE_TTL / 60);
 $flashes = flash_pull();
 ?>
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-theme="dark">
 
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <meta name="theme-color" content="#0a0b10">
+    <meta name="theme-color" content="#060911">
     <title>Sign-in code · <?= e(APP_NAME) ?></title>
-    <link rel="stylesheet" href="<?= e(url('assets/css/style.css')) ?>">
-    <link rel="stylesheet" href="<?= e(url('assets/css/forms.css')) ?>">
+    <link rel="stylesheet" href="<?= e(asset('assets/css/style.css')) ?>">
+    <link rel="stylesheet" href="<?= e(asset('assets/css/forms.css')) ?>">
+    <link rel="stylesheet" href="<?= e(asset('assets/css/public.css')) ?>">
 </head>
 
-<body class="auth-body">
+<body class="auth-body mh-public mh-auth-page">
     <div class="auth-wrap">
-        <div class="auth-card">
-            <div class="auth-brand">
-                <span class="brand-mark brand-mark--lg">mH</span>
-                <div class="auth-brand-text">
-                    <span class="auth-brand-name">iMplement<span class="brand-accent">ERP</span></span>
-                    <span class="auth-brand-sub">Pharmacy & Dispensary</span>
-                </div>
-            </div>
+        <div class="mh-auth-card">
+            <a href="<?= e(url('index.php')) ?>" class="mh-auth-brand-link" aria-label="<?= e(APP_NAME) ?> home">
+                <?= public_brand_mark('lg', 'Hospital & Pharmacy ERP') ?>
+            </a>
 
-            <h1 class="auth-title">Check your email</h1>
-            <p class="auth-lead">
+            <h1 class="mh-auth-title">Check your email</h1>
+            <p class="mh-auth-lead">
                 We sent a <?= (int) TWO_FACTOR_CODE_DIGITS ?>-digit code to
                 <strong><?= e($sentTo) ?></strong>. It lasts <?= $minutes ?> minutes.
             </p>
@@ -182,9 +180,9 @@ $flashes = flash_pull();
                 Wrong account?
                 <a class="auth-link" href="<?= e(url('logout.php')) ?>">Start again</a>
             </p>
-
-            <p class="auth-foot">&copy; <?= date('Y') ?> <?= e(APP_NAME) ?></p>
         </div>
+
+        <p class="auth-foot">&copy; <?= date('Y') ?> <?= e(APP_NAME) ?> &middot; Hospital &amp; Pharmacy Management &middot; All rights reserved</p>
     </div>
 
     <script src="<?= e(asset('assets/js/app.js')) ?>" defer></script>

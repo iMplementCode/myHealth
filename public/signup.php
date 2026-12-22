@@ -2,65 +2,67 @@
 
 /**
  * ============================================================
- *  Request access
+ *  Request staff access
  * ------------------------------------------------------------
- *  Placeholder. The link exists on the sign-in page so the
- *  journey is visible, but the flow itself is a later phase —
- *  accounts are created by an administrator rather than
- *  self-registered, since this is internal business software.
+ *  Accounts for this clinical & pharmacy system are created by
+ *  an administrator rather than self-registered, so patient and
+ *  financial records remain protected by explicit provisioning.
  *
  *  Deliberately does NOT reveal whether an account exists, and
- *  performs no action, so nothing here can be probed.
+ *  performs no unauthenticated state changes.
  * ============================================================
  */
 
 // Reachable without a session: part of the sign-in flow.
 define('APP_PUBLIC_PAGE', true);
 require_once __DIR__ . '/../includes/bootstrap.php';
+require_once __DIR__ . '/../includes/public_ui.php';
 
-if (auth_check()) {{
+if (auth_check()) {
     redirect('dashboard/index.php');
-}}
+}
 
-$year = date('Y');
+public_auth_showcase_open('Request access', 'signup');
 ?>
-<!DOCTYPE html>
-<html lang="en" data-theme="dark">
+                <h1 class="mh-auth-title">Request staff access</h1>
+                <p class="mh-auth-lead">
+                    Accounts for <?= e(APP_NAME) ?> are provisioned by your Facility Administrator
+                    to keep patient and pharmacy records protected.
+                </p>
 
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <meta name="theme-color" content="#0a0b10">
-    <title>Request access — <?= e(APP_NAME) ?></title>
-    <link rel="stylesheet" href="<?= e(url('assets/css/style.css')) ?>">
-    <link rel="stylesheet" href="<?= e(url('assets/css/forms.css')) ?>">
-</head>
+                <div class="mh-role-chips" aria-label="Supported staff roles">
+                    <span class="mh-role-chip">Administrator</span>
+                    <span class="mh-role-chip">Manager</span>
+                    <span class="mh-role-chip">Dispensary Staff</span>
+                </div>
 
-<body class="auth-body">
-    <div class="auth-wrap">
-        <div class="auth-card">
-            <div class="auth-brand">
-                <span class="brand-mark brand-mark--lg">mH</span>
-                <span class="auth-brand-text">
-                    <span class="auth-brand-name"><?= e(APP_NAME) ?></span>
-                    <span class="auth-brand-sub">Pharmacy &amp; Dispensary</span>
-                </span>
-            </div>
+                <ol class="mh-access-steps">
+                    <li>
+                        <span class="mh-access-num">1</span>
+                        <div>
+                            <strong>Contact your Facility Administrator</strong>
+                            Share your full name, work email address and assigned department or role.
+                        </div>
+                    </li>
+                    <li>
+                        <span class="mh-access-num">2</span>
+                        <div>
+                            <strong>Role-scoped provisioning</strong>
+                            Your administrator creates your account under <strong>Users &rarr; Add User</strong> with least-privilege permissions.
+                        </div>
+                    </li>
+                    <li>
+                        <span class="mh-access-num">3</span>
+                        <div>
+                            <strong>Sign in with verified credentials</strong>
+                            Access the dispensing counter, batch stock and clinical records with optional email 2FA.
+                        </div>
+                    </li>
+                </ol>
 
-            <h1 class="auth-title">Request access</h1>
-            <p class="auth-lead">Accounts for this system are created by an administrator.</p>
-
-            <div class="alert alert--info" role="status">
-                This is internal business software, so there is no public
-                sign-up. Ask an administrator to create an account for you —
-                they can do it from <strong>Users &rarr; Add User</strong>.
-            </div>
-
-            <a class="btn btn-primary btn-block" href="<?= e(url('login.php')) ?>">Back to sign in</a>
-        </div>
-
-        <p class="auth-foot">&copy; <?= $year ?> <?= e(APP_NAME) ?> · All rights reserved</p>
-    </div>
-</body>
-
-</html>
+                <div class="mh-auth-actions-stack">
+                    <a class="btn btn-primary btn-block" href="<?= e(url('login.php')) ?>">Back to sign in</a>
+                    <a class="mh-btn mh-btn--outline mh-btn--block" href="<?= e(url('index.php')) ?>#features">Explore system features</a>
+                </div>
+<?php
+public_auth_showcase_close();
