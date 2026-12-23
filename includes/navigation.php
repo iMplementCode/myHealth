@@ -419,11 +419,17 @@ function nav_flat(): array
 {
     $out = [];
     foreach (nav_items() as $item) {
+        $section = (string) ($item['section'] ?? 'General');
+        $accent  = (string) ($item['accent']  ?? 'clinical');
+
         if (!empty($item['href'])) {
             $out[] = [
-                'label' => $item['label'],
-                'group' => $item['section'] ?? '',
-                'href'  => url($item['href']),
+                'label'   => $item['label'],
+                'group'   => $section,
+                'section' => $section,
+                'accent'  => $accent,
+                'icon'    => $item['icon'] ?? 'grid',
+                'href'    => url($item['href']),
             ];
         }
         foreach ($item['children'] ?? [] as $child) {
@@ -431,9 +437,12 @@ function nav_flat(): array
                 continue;
             }
             $out[] = [
-                'label' => $child['label'],
-                'group' => $item['label'],
-                'href'  => url($child['href']),
+                'label'   => $child['label'],
+                'group'   => $item['label'],
+                'section' => $section,
+                'accent'  => $accent,
+                'icon'    => $child['icon'] ?? ($item['icon'] ?? 'box'),
+                'href'    => url($child['href']),
             ];
         }
     }

@@ -22,50 +22,78 @@ if (auth_check()) {
     redirect(default_landing_page());
 }
 
-public_auth_showcase_open('Request access', 'signup');
+public_auth_portal_open('Request access', 'signup');
 ?>
-                <h1 class="mh-auth-title">Request staff access</h1>
-                <p class="mh-auth-lead">
-                    Accounts for <?= e(APP_NAME) ?> are provisioned by your Facility Administrator
-                    to keep patient charts, controlled stock and financial records protected.
-                </p>
+                    <h1 class="mh-portal-title">Request staff access</h1>
+                    <p class="mh-portal-lead">
+                        To protect clinical charts, controlled medicines and financial ledgers,
+                        <?= e(APP_NAME) ?> accounts are provisioned directly by your Facility Administrator.
+                    </p>
 
-                <div class="mh-role-chips" aria-label="Supported hospital and pharmacy roles">
-                    <span class="mh-role-chip">Clinician</span>
-                    <span class="mh-role-chip">Pharmacist</span>
-                    <span class="mh-role-chip">Nurse</span>
-                    <span class="mh-role-chip">Lab Tech</span>
-                    <span class="mh-role-chip">Reception</span>
-                    <span class="mh-role-chip">Manager</span>
-                </div>
+                    <!-- Interactive Role Scope Explorer -->
+                    <div class="mh-role-explorer" data-role-explorer>
+                        <span class="mh-role-picker-lbl">Preview role permissions</span>
+                        <div class="mh-role-tabs" role="tablist" aria-label="Hospital and pharmacy roles">
+                            <button type="button" class="mh-role-btn is-active" data-role-key="clinician" role="tab" aria-selected="true">Clinician</button>
+                            <button type="button" class="mh-role-btn" data-role-key="pharmacist" role="tab" aria-selected="false">Pharmacist</button>
+                            <button type="button" class="mh-role-btn" data-role-key="nurse" role="tab" aria-selected="false">Nurse</button>
+                            <button type="button" class="mh-role-btn" data-role-key="lab" role="tab" aria-selected="false">Lab Tech</button>
+                            <button type="button" class="mh-role-btn" data-role-key="reception" role="tab" aria-selected="false">Reception</button>
+                            <button type="button" class="mh-role-btn" data-role-key="manager" role="tab" aria-selected="false">Manager</button>
+                        </div>
+                        <div class="mh-role-detail" data-role-panel="clinician">
+                            <strong>Clinician / Doctor</strong>
+                            OPD consultations &amp; triage, patient charts, e-prescriptions, IPD ward admissions, laboratory orders and appointment schedules.
+                        </div>
+                        <div class="mh-role-detail" data-role-panel="pharmacist" hidden>
+                            <strong>Pharmacist</strong>
+                            Dispensing counter, FEFO batch &amp; expiry control, prescriptions fulfillment, controlled drugs register, procurement GRNs and SHA billing.
+                        </div>
+                        <div class="mh-role-detail" data-role-panel="nurse" hidden>
+                            <strong>Nurse</strong>
+                            Triage vitals, allergy capture, IPD ward &amp; bed management, inpatient progress notes, lab tracking and medication reviews.
+                        </div>
+                        <div class="mh-role-detail" data-role-panel="lab" hidden>
+                            <strong>Laboratory Technician</strong>
+                            Lab test catalog, incoming clinical lab orders, result verification and printable A4 diagnostic reports linked to visits.
+                        </div>
+                        <div class="mh-role-detail" data-role-panel="reception" hidden>
+                            <strong>Receptionist</strong>
+                            Patient registration (National ID &amp; SHA), appointments, visit check-in, ward bed availability and counter invoicing/claims.
+                        </div>
+                        <div class="mh-role-detail" data-role-panel="manager" hidden>
+                            <strong>Facility Manager</strong>
+                            Full clinical oversight plus Cash Book, Daily Position, IFRS Balance Sheet, Profit &amp; Loss, Cash Flow, Hospital Analytics and HR/Leave.
+                        </div>
+                    </div>
 
-                <ol class="mh-access-steps">
-                    <li>
-                        <span class="mh-access-num">1</span>
-                        <div>
-                            <strong>Contact your Facility Administrator</strong>
-                            Share your full name, work email address and assigned clinical or administrative role.
-                        </div>
-                    </li>
-                    <li>
-                        <span class="mh-access-num">2</span>
-                        <div>
-                            <strong>Role-scoped provisioning</strong>
-                            Your administrator creates your account under <strong>Users &rarr; Add User</strong> with least-privilege permissions.
-                        </div>
-                    </li>
-                    <li>
-                        <span class="mh-access-num">3</span>
-                        <div>
-                            <strong>Sign in to your clinical portal</strong>
-                            Access visits, wards, lab orders, FEFO dispensing and reports with optional email 2FA.
-                        </div>
-                    </li>
-                </ol>
+                    <ol class="mh-access-steps">
+                        <li>
+                            <span class="mh-step-dot-num">1</span>
+                            <div>
+                                <strong>Contact your Facility Administrator</strong>
+                                Provide your full name, work email and assigned clinical or finance role.
+                            </div>
+                        </li>
+                        <li>
+                            <span class="mh-step-dot-num">2</span>
+                            <div>
+                                <strong>Provisioned under Users &rarr; Add User</strong>
+                                Your administrator issues scoped credentials and enables optional email 2FA.
+                            </div>
+                        </li>
+                        <li>
+                            <span class="mh-step-dot-num">3</span>
+                            <div>
+                                <strong>Sign in to your role workspace</strong>
+                                Land directly on the screens built for your daily shift.
+                            </div>
+                        </li>
+                    </ol>
 
-                <div class="mh-auth-actions-stack">
-                    <a class="btn btn-primary btn-block" href="<?= e(url('login.php')) ?>">Back to sign in</a>
-                    <a class="mh-btn mh-btn--outline mh-btn--block" href="<?= e(url('index.php')) ?>#features">Explore hospital features</a>
-                </div>
+                    <div class="mh-stack-btns">
+                        <a class="btn btn-primary btn-block" href="<?= e(url('login.php')) ?>">Back to sign in</a>
+                        <a class="mh-btn mh-btn--glass mh-btn--block" href="<?= e(url('index.php')) ?>#modules">Explore clinical modules</a>
+                    </div>
 <?php
-public_auth_showcase_close();
+public_auth_portal_close();

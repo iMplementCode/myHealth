@@ -59,9 +59,10 @@ $year = date('Y');
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <meta name="theme-color" content="#060911">
+    <meta name="theme-color" content="#040b0e">
     <title>Set a new password · <?= e(APP_NAME) ?></title>
     <?= public_favicon_tag() ?>
+    <?= public_theme_bootstrap_script() ?>
     <link rel="stylesheet" href="<?= e(asset('assets/css/style.css')) ?>">
     <link rel="stylesheet" href="<?= e(asset('assets/css/forms.css')) ?>">
     <link rel="stylesheet" href="<?= e(asset('assets/css/public.css')) ?>">
@@ -72,14 +73,27 @@ $year = date('Y');
     <meta name="robots" content="noindex, nofollow">
 </head>
 
-<body class="auth-body mh-public mh-auth-page">
-    <div class="auth-wrap">
-        <div class="mh-auth-card">
-            <a href="<?= e(url('index.php')) ?>" class="mh-auth-brand-link" aria-label="<?= e(APP_NAME) ?> home">
-                <?= public_brand_mark('lg', 'Hospital & Pharmacy ERP') ?>
+<body class="mh-public mh-centered-auth">
+    <div class="mh-aurora" aria-hidden="true">
+        <span class="mh-orb mh-orb--1"></span>
+        <span class="mh-orb mh-orb--2"></span>
+    </div>
+
+    <div class="mh-centered-top">
+        <a href="<?= e(url('login.php')) ?>" class="mh-back-link">
+            <?= public_icon('arrow-left', 'mh-ic mh-ic--sm') ?>
+            <span>Back to sign in</span>
+        </a>
+        <?= public_theme_toggle_btn() ?>
+    </div>
+
+    <main class="mh-centered-main">
+        <div class="mh-portal-card">
+            <a href="<?= e(url('index.php')) ?>" class="mh-centered-brand" aria-label="<?= e(APP_NAME) ?> home">
+                <?= public_brand_mark('lg', 'Hospital & Pharmacy OS') ?>
             </a>
 
-            <h1 class="mh-auth-title">Set a new password</h1>
+            <h1 class="mh-portal-title">Set a new password</h1>
 
             <?php if ($message !== null): ?>
                 <div class="alert alert--<?= $isError ? 'error' : 'success' ?>" role="status">
@@ -137,11 +151,14 @@ $year = date('Y');
                 <a class="auth-link" href="<?= e(url('login.php')) ?>">Back to sign in</a>
             </p>
         </div>
+    </main>
 
-        <p class="auth-foot">&copy; <?= $year ?> <?= e(APP_NAME) ?> &middot; Hospital &amp; Pharmacy Management &middot; All rights reserved</p>
-    </div>
+    <footer class="mh-portal-form-foot" style="padding: 0 24px 20px; position: relative; z-index: 2;">
+        &copy; <?= $year ?> <?= e(APP_NAME) ?> &middot; Hospital &amp; Pharmacy Management &middot; All rights reserved
+    </footer>
 
     <script src="<?= e(asset('assets/js/app.js')) ?>" defer></script>
+    <script src="<?= e(asset('assets/js/public.js')) ?>" defer></script>
 </body>
 
 </html>

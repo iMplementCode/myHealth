@@ -64,56 +64,56 @@ if (is_post()) {
 
 $flashes = flash_pull();
 
-public_auth_showcase_open('Sign in', 'login');
+public_auth_portal_open('Sign in', 'login');
 ?>
-                <h1 class="mh-auth-title">Sign in to your account</h1>
-                <p class="mh-auth-lead">Enter your credentials to access clinical charts, dispensing and facility operations.</p>
+                    <h1 class="mh-portal-title">Welcome back</h1>
+                    <p class="mh-portal-lead">Sign in to access patient charts, wards, laboratory, FEFO dispensing and facility operations.</p>
 
-                <?php foreach ($flashes as $f): ?>
-                    <div class="alert alert--<?= e($f['type']) ?>" role="status">
-                        <span><?= e($f['message']) ?></span>
-                    </div>
-                <?php endforeach; ?>
-
-                <?php if ($errors): ?>
-                    <div class="alert alert--error" role="alert">
-                        <span><?= e(implode(' ', $errors)) ?></span>
-                    </div>
-                <?php endif; ?>
-
-                <form method="POST" action="<?= e(url('login.php')) ?>" novalidate class="auth-form" autocomplete="on">
-                    <?= csrf_field() ?>
-
-                    <div class="form-group">
-                        <label for="email" class="form-label">Email or username</label>
-                        <input type="text" id="email" name="email" class="form-control"
-                               value="<?= e($email) ?>" required autofocus autocomplete="username"
-                               placeholder="you@facility.org or username">
-                    </div>
-
-                    <div class="form-group">
-                        <label for="password" class="form-label">Password</label>
-                        <div class="input-affix">
-                            <input type="password" id="password" name="password" class="form-control"
-                                   required autocomplete="current-password" placeholder="Enter your password">
-                            <button type="button" class="affix-btn" data-toggle-password="password" aria-label="Show password">Show</button>
+                    <?php foreach ($flashes as $f): ?>
+                        <div class="alert alert--<?= e($f['type']) ?>" role="status">
+                            <span><?= e($f['message']) ?></span>
                         </div>
-                    </div>
+                    <?php endforeach; ?>
 
-                    <div class="form-inline-between">
-                        <label class="checkbox">
-                            <input type="checkbox" name="remember" value="1">
-                            <span>Remember me</span>
-                        </label>
-                        <a class="auth-link" href="<?= e(url('forgot_password.php')) ?>">Forgot password?</a>
-                    </div>
+                    <?php if ($errors): ?>
+                        <div class="alert alert--error" role="alert">
+                            <span><?= e(implode(' ', $errors)) ?></span>
+                        </div>
+                    <?php endif; ?>
 
-                    <button type="submit" class="btn btn-primary btn-block">Sign in</button>
-                </form>
+                    <form method="POST" action="<?= e(url('login.php')) ?>" novalidate class="auth-form" autocomplete="on">
+                        <?= csrf_field() ?>
 
-                <p class="auth-alt">
-                    Don&rsquo;t have an account?
-                    <a class="auth-link" href="<?= e(url('signup.php')) ?>">Request staff access</a>
-                </p>
+                        <div class="form-group">
+                            <label for="email" class="form-label">Email or username</label>
+                            <input type="text" id="email" name="email" class="form-control"
+                                   value="<?= e($email) ?>" required autofocus autocomplete="username"
+                                   placeholder="you@facility.org or username">
+                        </div>
+
+                        <div class="form-group">
+                            <label for="password" class="form-label">Password</label>
+                            <div class="input-affix">
+                                <input type="password" id="password" name="password" class="form-control"
+                                       required autocomplete="current-password" placeholder="Enter your password">
+                                <button type="button" class="affix-btn" data-toggle-password="password" aria-label="Show password">Show</button>
+                            </div>
+                        </div>
+
+                        <div class="form-inline-between">
+                            <label class="checkbox">
+                                <input type="checkbox" name="remember" value="1">
+                                <span>Keep me signed in</span>
+                            </label>
+                            <a class="auth-link" href="<?= e(url('forgot_password.php')) ?>">Forgot password?</a>
+                        </div>
+
+                        <button type="submit" class="btn btn-primary btn-block">Sign in to portal</button>
+                    </form>
+
+                    <p class="auth-alt">
+                        New to the facility?
+                        <a class="auth-link" href="<?= e(url('signup.php')) ?>">Request staff access</a>
+                    </p>
 <?php
-public_auth_showcase_close();
+public_auth_portal_close();

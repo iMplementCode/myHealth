@@ -135,7 +135,94 @@
         }
     }
 
+    function resizeCharts() {
+        if (salesChartInst) salesChartInst.resize();
+        if (topChartInst) topChartInst.resize();
+    }
+
+    /** Wire interactive category filters and collapsible sections. */
+    function initCategories() {
+        const filterBtns = Array.from(document.querySelectorAll('[data-dash-filter]'));
+        const sections = Array.from(document.querySelectorAll('.dash-section[data-dash-cat]'));
+        const toggleAllBtn = document.querySelector('[data-dash-toggle-all]');
+        if (!sections.length) return;
+
+        function syncToggleAllLabel() {
+            if (!toggleAllBtn) return;
+            const visible = sections.filter((s) => !s.hidden);
+            const allCollapsed = visible.length > 0 && visible.every((s) => s.classList.contains('is-collapsed'));
+            toggleAllBtn.textContent = allCollapsed ? 'Expand all' : 'Collapse all';
+        }
+
+        function setCollapsed(sec, collapsed) {
+            sec.classList.toggle('is-collapsed', collapsed);
+            const btn = sec.querySelector('[data-dash-collapse]');
+            if (btn) btn.setAttribute('aria-expanded', collapsed ? 'false' : 'true');
+            if (!collapsed && sec.dataset.dashCat === 'finance') {
+                requestAnimationFrame(resizeCharts);
+                setTimeout(resizeCharts, 280);
+            }
+        }
+
+        function applyFilter(cat) {
+            filterBtns.forEach((btn) => {
+                const active = btn.dataset.dashFilter === cat;
+                btn.classList.toggle('is-active', active);
+                btn.setAttribute('aria-pressed', active ? 'true' : 'false');
+            });
+
+            sections.forEach((sec) => {
+                const match = cat === 'all' || sec.dataset.dashCat === cat;
+                sec.hidden = !match;
+                if (match) {
+                    if (cat !== 'all') {
+                        setCollapsed(sec, false);
+                    }
+                    sec.classList.remove('is-revealing');
+                    void sec.offsetWidth;
+                    sec.classList.add('is-revealing');
+                }
+            });
+
+            if (cat === 'all' || cat === 'finance') {
+                requestAnimationFrame(resizeCharts);
+                setTimeout(resizeCharts, 280);
+            }
+            syncToggleAllLabel();
+        }
+
+        filterBtns.forEach((btn) => {
+            btn.addEventListener('click', () => applyFilter(btn.dataset.dashFilter || 'all'));
+        });
+
+        sections.forEach((sec) => {
+            const btn = sec.querySelector('[data-dash-collapse]');
+            if (!btn) return;
+            btn.addEventListener('click', () => {
+                setCollapsed(sec, !sec.classList.contains('is-collapsed'));
+                syncToggleAllLabel();
+            });
+        });
+
+        if (toggleAllBtn) {
+            toggleAllBtn.addEventListener('click', () => {
+                const visible = sections.filter((s) => !s.hidden);
+                const shouldExpand = visible.length > 0 && visible.every((s) => s.classList.contains('is-collapsed'));
+                visible.forEach((sec) => setCollapsed(sec, !shouldExpand));
+                syncToggleAllLabel();
+            });
+        }
+
+        syncToggleAllLabel();
+    }
+
     window.addEventListener('myhealth:theme-change', render);
+
+    if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', initCategories);
+    } else {
+        initCategories();
+    }
 
     if (document.readyState === 'complete') {
         render();

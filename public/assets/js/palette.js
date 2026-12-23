@@ -1,37 +1,32 @@
 /* ============================================================
-   iMplement ERP — Quick jump (palette.js)
+   myHealth — Categorized Quick-Jump Palette (palette.js)
    ------------------------------------------------------------
-   Ctrl-K (⌘K on a Mac) opens a box, you type two or three
-   letters of where you want to be, and Enter takes you there.
+   Ctrl-K (⌘K on Mac) or the topbar search button opens a
+   smoothly animated, category-grouped command palette.
 
-   This system has around fifty pages behind seven collapsed
-   sidebar groups. Getting from Aged Payables to Stock Value is
-   currently: open the group, find the item, click, wait, open
-   the other group. Somebody doing that forty times a day knows
-   exactly where they are going and should not have to navigate
-   to it.
-
-   The list comes from the #nav-index JSON block, which the
-   server builds from the same role-filtered navigation as the
-   sidebar. So the box never offers a page that would answer
-   403, and it gains a new module the day the sidebar does.
-   These are links, not permissions — every page still checks
-   for itself.
-
-   Also here, because both are about not reaching for the mouse:
-     /          focus this page's search box
-     Escape     close the box
-     ↑ ↓ Enter  move and go
+   The destinations come from the #nav-index JSON block, built
+   server-side from the same role-filtered nav_items() tree as
+   the sidebar. Every destination is grouped by category with
+   section filter pills, match highlighting, full keyboard
+   navigation (↑ ↓ Tab Enter Esc), and GPU-accelerated
+   pop-up/close transitions.
    ============================================================ */
 (function () {
     'use strict';
 
     let items = [];
-    let box = null;      // the overlay
+    let sections = [];
+    let activeSection = 'all';
+    let box = null;
+    let panel = null;
     let input = null;
+    let tabsBar = null;
+    let countBadge = null;
     let list = null;
     let matches = [];
+    let rowEls = [];
     let cursor = 0;
+    let closeTimer = null;
 
     function destinations() {
         const el = document.getElementById('nav-index');
@@ -40,75 +35,249 @@
         catch (e) { return []; }
     }
 
-    /*  Scoring, in the order people expect. A label that starts
-     *  with what was typed beats one that merely contains it, and
-     *  both beat a match that was only found in the group name —
-     *  so typing "in" offers Invoices before Inventory · Brands.
-     *  Everything is compared lowercased and trimmed. */
+    function buildSections(all) {
+        const seen = new Map();
+        all.forEach((it) => {
+            const sec = it.section || it.group || 'General';
+            if (!seen.has(sec)) {
+                seen.set(sec, { name: sec, accent: it.accent || 'clinical', count: 0 });
+            }
+            seen.get(sec).count += 1;
+        });
+        return Array.from(seen.values());
+    }
+
+    /*  Relevance scoring: exact/prefix label match beats substring,
+     *  which beats group/section match, which beats initials
+     *  ("cb" -> Cash Book, "ipd" -> Wards & Beds (IPD)). */
     function score(item, q) {
-        const label = item.label.toLowerCase();
-        const group = (item.group || '').toLowerCase();
+        const label   = (item.label || '').toLowerCase();
+        const group   = (item.group || '').toLowerCase();
+        const section = (item.section || '').toLowerCase();
         if (label === q) return 0;
         if (label.startsWith(q)) return 1;
         if (label.includes(q)) return 2;
-        if (group.startsWith(q)) return 3;
-        if (group.includes(q)) return 4;
-        // Initials: "cb" finds Cash Book, "agp" finds Aged Payables.
+        if (group.startsWith(q) || section.startsWith(q)) return 3;
+        if (group.includes(q) || section.includes(q)) return 4;
         const initials = label.split(/\s+/).map((w) => w[0] || '').join('');
         if (initials.startsWith(q)) return 5;
         return -1;
     }
 
     function filter(q) {
-        q = q.trim().toLowerCase();
-        if (!q) return items.slice(0, 12);
-        return items
-            .map((it) => ({ it: it, s: score(it, q) }))
+        const clean = q.trim().toLowerCase();
+        const scoped = activeSection === 'all'
+            ? items
+            : items.filter((it) => (it.section || it.group || 'General') === activeSection);
+
+        if (!clean) {
+            return scoped.slice();
+        }
+        return scoped
+            .map((it) => ({ it: it, s: score(it, clean) }))
             .filter((r) => r.s >= 0)
             .sort((a, b) => a.s - b.s || a.it.label.localeCompare(b.it.label))
-            .slice(0, 12)
+            .slice(0, 30)
             .map((r) => r.it);
     }
 
-    function render() {
-        list.textContent = '';
-        if (!matches.length) {
-            const none = document.createElement('div');
-            none.className = 'palette-empty';
-            none.textContent = 'Nothing here by that name.';
-            list.appendChild(none);
+    /** Safely highlight matched substring without innerHTML. */
+    function appendHighlighted(parent, text, query) {
+        const q = query.trim().toLowerCase();
+        if (!q) {
+            parent.textContent = text;
             return;
         }
-        matches.forEach((it, i) => {
-            const row = document.createElement('a');
-            row.className = 'palette-row' + (i === cursor ? ' is-on' : '');
-            row.href = it.href;
-            if (it.group) {
-                const g = document.createElement('span');
-                g.className = 'palette-group';
-                g.textContent = it.group;
-                row.appendChild(g);
+        const lower = text.toLowerCase();
+        const idx = lower.indexOf(q);
+        if (idx < 0) {
+            parent.textContent = text;
+            return;
+        }
+        if (idx > 0) {
+            parent.appendChild(document.createTextNode(text.slice(0, idx)));
+        }
+        const mark = document.createElement('mark');
+        mark.className = 'palette-mark';
+        mark.textContent = text.slice(idx, idx + q.length);
+        parent.appendChild(mark);
+        if (idx + q.length < text.length) {
+            parent.appendChild(document.createTextNode(text.slice(idx + q.length)));
+        }
+    }
+
+    function groupMatches(listItems) {
+        const order = [];
+        const map = new Map();
+        listItems.forEach((it) => {
+            const cat = it.group || it.section || 'General';
+            if (!map.has(cat)) {
+                const entry = {
+                    name: cat,
+                    section: it.section || cat,
+                    accent: it.accent || 'clinical',
+                    items: [],
+                };
+                map.set(cat, entry);
+                order.push(entry);
             }
-            const l = document.createElement('span');
-            l.className = 'palette-label';
-            l.textContent = it.label;
-            row.appendChild(l);
-            // Hovering moves the selection, so the mouse and the
-            // arrow keys never disagree about what Enter will open.
-            row.addEventListener('mousemove', () => {
-                if (cursor !== i) { cursor = i; paint(); }
-            });
-            list.appendChild(row);
+            map.get(cat).items.push(it);
+        });
+        return order;
+    }
+
+    function renderTabs() {
+        if (!tabsBar) return;
+        tabsBar.textContent = '';
+
+        const allBtn = document.createElement('button');
+        allBtn.type = 'button';
+        allBtn.className = 'palette-cat-pill' + (activeSection === 'all' ? ' is-active' : '');
+        allBtn.textContent = 'All';
+        allBtn.setAttribute('aria-pressed', activeSection === 'all' ? 'true' : 'false');
+        allBtn.addEventListener('click', () => selectSection('all'));
+        tabsBar.appendChild(allBtn);
+
+        sections.forEach((sec) => {
+            const btn = document.createElement('button');
+            btn.type = 'button';
+            btn.className = 'palette-cat-pill palette-cat-pill--' + sec.accent
+                + (activeSection === sec.name ? ' is-active' : '');
+            btn.setAttribute('aria-pressed', activeSection === sec.name ? 'true' : 'false');
+
+            const dot = document.createElement('span');
+            dot.className = 'palette-cat-dot';
+            dot.setAttribute('aria-hidden', 'true');
+            btn.appendChild(dot);
+
+            const txt = document.createElement('span');
+            txt.textContent = sec.name;
+            btn.appendChild(txt);
+
+            btn.addEventListener('click', () => selectSection(sec.name));
+            tabsBar.appendChild(btn);
         });
     }
 
-    /** Repaint only the selection, so moving does not rebuild the list. */
-    function paint() {
-        Array.prototype.forEach.call(list.children, (el, i) => {
-            el.classList.toggle('is-on', i === cursor);
+    function selectSection(name) {
+        activeSection = name;
+        renderTabs();
+        matches = filter(input ? input.value : '');
+        cursor = 0;
+        render(true);
+        if (input) input.focus();
+    }
+
+    function cycleSection(dir) {
+        const keys = ['all'].concat(sections.map((s) => s.name));
+        const idx = keys.indexOf(activeSection);
+        const next = (idx + dir + keys.length) % keys.length;
+        selectSection(keys[next]);
+    }
+
+    function render(animateRows) {
+        list.textContent = '';
+        list.scrollTop = 0;
+        rowEls = [];
+
+        if (countBadge) {
+            countBadge.textContent = matches.length + (matches.length === 1 ? ' page' : ' pages');
+        }
+
+        if (!matches.length) {
+            const none = document.createElement('div');
+            none.className = 'palette-empty';
+            none.textContent = 'Nothing matches that filter. Try another keyword or switch category.';
+            list.appendChild(none);
+            return;
+        }
+
+        const query = input ? input.value : '';
+        const groups = groupMatches(matches);
+        let flatIndex = 0;
+
+        groups.forEach((grp) => {
+            const secEl = document.createElement('div');
+            secEl.className = 'palette-category palette-category--' + grp.accent;
+
+            const head = document.createElement('div');
+            head.className = 'palette-cat-head';
+
+            const headLeft = document.createElement('span');
+            headLeft.className = 'palette-cat-title';
+            const dot = document.createElement('span');
+            dot.className = 'palette-cat-dot';
+            dot.setAttribute('aria-hidden', 'true');
+            headLeft.appendChild(dot);
+            headLeft.appendChild(document.createTextNode(grp.name));
+
+            const badge = document.createElement('span');
+            badge.className = 'palette-cat-count';
+            badge.textContent = String(grp.items.length);
+
+            head.appendChild(headLeft);
+            head.appendChild(badge);
+            secEl.appendChild(head);
+
+            grp.items.forEach((it) => {
+                const idx = flatIndex++;
+                const row = document.createElement('a');
+                row.className = 'palette-row' + (idx === cursor ? ' is-on' : '');
+                if (animateRows && idx < 12) {
+                    row.classList.add('is-entering');
+                    row.style.animationDelay = (idx * 18) + 'ms';
+                }
+                row.href = it.href;
+                row.setAttribute('role', 'option');
+                row.setAttribute('aria-selected', idx === cursor ? 'true' : 'false');
+
+                const main = document.createElement('span');
+                main.className = 'palette-row-main';
+
+                const bullet = document.createElement('span');
+                bullet.className = 'palette-row-bullet palette-row-bullet--' + (it.accent || 'clinical');
+                bullet.setAttribute('aria-hidden', 'true');
+                main.appendChild(bullet);
+
+                const lbl = document.createElement('span');
+                lbl.className = 'palette-label';
+                appendHighlighted(lbl, it.label, query);
+                main.appendChild(lbl);
+
+                const go = document.createElement('span');
+                go.className = 'palette-row-enter';
+                go.setAttribute('aria-hidden', 'true');
+                go.textContent = '↵';
+
+                row.appendChild(main);
+                row.appendChild(go);
+
+                row.addEventListener('mousemove', () => {
+                    if (cursor !== idx) {
+                        cursor = idx;
+                        paint();
+                    }
+                });
+
+                rowEls.push(row);
+                secEl.appendChild(row);
+            });
+
+            list.appendChild(secEl);
         });
-        const on = list.children[cursor];
-        if (on && on.scrollIntoView) on.scrollIntoView({ block: 'nearest' });
+    }
+
+    /** Repaint only the active selection so keyboard navigation stays instant. */
+    function paint() {
+        rowEls.forEach((el, i) => {
+            const active = i === cursor;
+            el.classList.toggle('is-on', active);
+            el.setAttribute('aria-selected', active ? 'true' : 'false');
+        });
+        const on = rowEls[cursor];
+        if (on && on.scrollIntoView) {
+            on.scrollIntoView({ block: 'nearest' });
+        }
     }
 
     function build() {
@@ -119,47 +288,111 @@
         box.setAttribute('aria-modal', 'true');
         box.setAttribute('aria-label', 'Jump to a page');
 
-        const panel = document.createElement('div');
+        panel = document.createElement('div');
         panel.className = 'palette-panel';
+
+        // Header search bar with inline magnifier + count badge + Esc chip
+        const searchWrap = document.createElement('div');
+        searchWrap.className = 'palette-search-wrap';
+
+        const searchIcon = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+        searchIcon.setAttribute('viewBox', '0 0 24 24');
+        searchIcon.setAttribute('fill', 'none');
+        searchIcon.setAttribute('stroke', 'currentColor');
+        searchIcon.setAttribute('stroke-width', '2');
+        searchIcon.setAttribute('stroke-linecap', 'round');
+        searchIcon.setAttribute('stroke-linejoin', 'round');
+        searchIcon.setAttribute('aria-hidden', 'true');
+        searchIcon.classList.add('palette-search-ic');
+        const c = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
+        c.setAttribute('cx', '11'); c.setAttribute('cy', '11'); c.setAttribute('r', '8');
+        const l = document.createElementNS('http://www.w3.org/2000/svg', 'line');
+        l.setAttribute('x1', '21'); l.setAttribute('y1', '21'); l.setAttribute('x2', '16.65'); l.setAttribute('y2', '16.65');
+        searchIcon.appendChild(c);
+        searchIcon.appendChild(l);
 
         input = document.createElement('input');
         input.type = 'text';
         input.className = 'palette-input';
-        input.placeholder = 'Jump to…';
+        input.placeholder = 'Search pages, wards, lab, reports…';
         input.autocomplete = 'off';
         input.setAttribute('aria-label', 'Jump to a page');
 
+        countBadge = document.createElement('span');
+        countBadge.className = 'palette-count-badge';
+
+        const escBtn = document.createElement('button');
+        escBtn.type = 'button';
+        escBtn.className = 'palette-esc-btn';
+        escBtn.textContent = 'ESC';
+        escBtn.setAttribute('aria-label', 'Close quick jump');
+        escBtn.addEventListener('click', close);
+
+        searchWrap.appendChild(searchIcon);
+        searchWrap.appendChild(input);
+        searchWrap.appendChild(countBadge);
+        searchWrap.appendChild(escBtn);
+
+        // Category pills bar
+        tabsBar = document.createElement('div');
+        tabsBar.className = 'palette-cats';
+        tabsBar.setAttribute('role', 'group');
+        tabsBar.setAttribute('aria-label', 'Filter by category');
+
         list = document.createElement('div');
         list.className = 'palette-list';
+        list.setAttribute('role', 'listbox');
 
         const hint = document.createElement('div');
         hint.className = 'palette-hint';
-        hint.textContent = '↑ ↓ to move · Enter to open · Esc to close';
+        [
+            ['↑ ↓', 'Move'],
+            ['Tab', 'Category'],
+            ['↵', 'Open'],
+            ['Esc', 'Close'],
+        ].forEach(([key, desc]) => {
+            const item = document.createElement('span');
+            item.className = 'palette-hint-item';
+            const kbd = document.createElement('kbd');
+            kbd.textContent = key;
+            item.appendChild(kbd);
+            item.appendChild(document.createTextNode(' ' + desc));
+            hint.appendChild(item);
+        });
 
-        panel.appendChild(input);
+        panel.appendChild(searchWrap);
+        if (sections.length > 1) {
+            panel.appendChild(tabsBar);
+        }
         panel.appendChild(list);
         panel.appendChild(hint);
         box.appendChild(panel);
         document.body.appendChild(box);
 
-        // A click on the backdrop closes; a click inside does not.
         box.addEventListener('mousedown', (e) => {
             if (e.target === box) close();
         });
         input.addEventListener('input', () => {
             matches = filter(input.value);
             cursor = 0;
-            render();
+            render(false);
         });
         input.addEventListener('keydown', (e) => {
             if (e.key === 'ArrowDown') {
                 e.preventDefault();
-                cursor = Math.min(cursor + 1, matches.length - 1);
-                paint();
+                if (matches.length) {
+                    cursor = (cursor + 1) % matches.length;
+                    paint();
+                }
             } else if (e.key === 'ArrowUp') {
                 e.preventDefault();
-                cursor = Math.max(cursor - 1, 0);
-                paint();
+                if (matches.length) {
+                    cursor = (cursor - 1 + matches.length) % matches.length;
+                    paint();
+                }
+            } else if (e.key === 'Tab' && sections.length > 1) {
+                e.preventDefault();
+                cycleSection(e.shiftKey ? -1 : 1);
             } else if (e.key === 'Enter') {
                 e.preventDefault();
                 const target = matches[cursor];
@@ -173,22 +406,42 @@
 
     function open() {
         if (!box) build();
+        clearTimeout(closeTimer);
+        box.classList.remove('is-closing');
         box.hidden = false;
         document.body.classList.add('palette-open');
+
+        activeSection = 'all';
         input.value = '';
+        renderTabs();
         matches = filter('');
         cursor = 0;
-        render();
+        render(true);
+
+        // Trigger CSS spring entrance on the next frame
+        box.classList.remove('is-open');
+        requestAnimationFrame(() => {
+            requestAnimationFrame(() => {
+                box.classList.add('is-open');
+            });
+        });
+
         input.focus();
     }
 
     function close() {
-        if (!box) return;
-        box.hidden = true;
+        if (!box || box.hidden) return;
+        box.classList.remove('is-open');
+        box.classList.add('is-closing');
         document.body.classList.remove('palette-open');
+
+        clearTimeout(closeTimer);
+        closeTimer = setTimeout(() => {
+            box.hidden = true;
+            box.classList.remove('is-closing');
+        }, 190);
     }
 
-    /** Is the person typing into something? Then a bare key is text. */
     function typing(el) {
         if (!el) return false;
         const tag = el.tagName;
@@ -198,9 +451,8 @@
     document.addEventListener('DOMContentLoaded', () => {
         items = destinations();
         if (!items.length) return;
+        sections = buildSections(items);
 
-        // The topbar button, for anybody who is not going to learn a
-        // keyboard shortcut and for phones, which have no Ctrl key.
         document.addEventListener('click', (e) => {
             if (e.target.closest('[data-palette-open]')) {
                 e.preventDefault();
@@ -209,20 +461,19 @@
         });
 
         document.addEventListener('keydown', (e) => {
-            // Ctrl-K, or ⌘K on a Mac.
             if ((e.ctrlKey || e.metaKey) && (e.key === 'k' || e.key === 'K')) {
                 e.preventDefault();
-                if (box && !box.hidden) { close(); } else { open(); }
+                if (box && !box.hidden && !box.classList.contains('is-closing')) {
+                    close();
+                } else {
+                    open();
+                }
                 return;
             }
             if (e.key === 'Escape' && box && !box.hidden) {
                 close();
                 return;
             }
-            /*  "/" focuses this page's own search box — the one in
-             *  the toolbar, not this one. Only when the person is not
-             *  already typing, or every slash in a note would jump
-             *  the cursor out of the note.                          */
             if (e.key === '/' && !typing(document.activeElement) && (!box || box.hidden)) {
                 const search = document.querySelector(
                     '.toolbar-search input[type="search"], .toolbar input[type="search"]'
