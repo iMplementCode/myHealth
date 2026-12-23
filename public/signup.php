@@ -13,8 +13,9 @@
  * ============================================================
  */
 
-// Reachable without a session: part of the sign-in flow.
+// Reachable without a session: part of the sign-in flow (stateless read-only page).
 define('APP_PUBLIC_PAGE', true);
+define('APP_PUBLIC_STATELESS', true);
 require_once __DIR__ . '/../includes/bootstrap.php';
 require_once __DIR__ . '/../includes/public_ui.php';
 

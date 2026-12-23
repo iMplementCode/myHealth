@@ -13,8 +13,9 @@
  * ============================================================
  */
 
-// Reachable without a session: the public entry and overview page.
+// Reachable without a session: the public entry and overview page (stateless fast path).
 define('APP_PUBLIC_PAGE', true);
+define('APP_PUBLIC_STATELESS', true);
 require_once __DIR__ . '/../includes/bootstrap.php';
 require_once __DIR__ . '/../includes/public_ui.php';
 
@@ -35,18 +36,13 @@ $year = date('Y');
     <title><?= e(APP_NAME) ?> · Hospital &amp; Pharmacy Operating System</title>
     <?= public_favicon_tag() ?>
     <?= public_theme_bootstrap_script() ?>
-    <link rel="stylesheet" href="<?= e(asset('assets/css/style.css')) ?>">
     <link rel="stylesheet" href="<?= e(asset('assets/css/public.css')) ?>">
 </head>
 
 <body class="mh-public">
 
-    <!-- Ambient drifting bio-aurora & subtle clinical dot-mesh -->
-    <div class="mh-aurora" aria-hidden="true">
-        <span class="mh-orb mh-orb--1"></span>
-        <span class="mh-orb mh-orb--2"></span>
-        <span class="mh-orb mh-orb--3"></span>
-    </div>
+    <!-- Ambient bio-aurora & subtle clinical dot-mesh (pure zero-blur GPU gradient) -->
+    <div class="mh-aurora" aria-hidden="true"></div>
 
     <!-- ══════════ Floating Glass Header ══════════ -->
     <div class="mh-header-wrap">

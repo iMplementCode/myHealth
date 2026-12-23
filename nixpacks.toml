@@ -63,4 +63,4 @@ pkgs = ["php"]
 #  Moving to nginx + php-fpm is worth doing; docs/DEPLOYMENT.md has
 #  that configuration already written and tested.
 [start]
-cmd = "php database_structure/migrate.php || true; PHP_CLI_SERVER_WORKERS=4 php -S 0.0.0.0:${APP_PORT:-3000} -t public public/router.php"
+cmd = "php database_structure/migrate.php || true; PHP_CLI_SERVER_WORKERS=${PHP_CLI_SERVER_WORKERS:-12} php -d opcache.enable=1 -d opcache.memory_consumption=128 -d opcache.interned_strings_buffer=16 -d opcache.max_accelerated_files=10000 -d opcache.revalidate_freq=2 -S 0.0.0.0:${APP_PORT:-3000} -t public public/router.php"

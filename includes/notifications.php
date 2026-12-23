@@ -732,11 +732,19 @@ function notifications_list(int $limit = 20, bool $unreadOnly = false, int $offs
     }
 }
 
-/** Open notifications by severity, for the dashboard panel. */
-function notifications_summary(): array
+/** Open notifications by severity, for the dashboard panel (memoized per request). */
+function notifications_summary(bool $refresh = false): array
 {
+    static $memo = null;
+    static $memoUid = null;
+
+    $uid = notification_user_id();
+    if (!$refresh && $memo !== null && $memoUid === $uid) {
+        return $memo;
+    }
+
     $out = ['critical' => 0, 'warning' => 0, 'info' => 0, 'unread' => 0];
-    if (!notifications_ready() || !notification_user_id()) {
+    if (!notifications_ready() || !$uid) {
         return $out;
     }
     try {
@@ -749,7 +757,7 @@ function notifications_summary(): array
                       ON r.notification_id = n.notification_id AND r.user_id = :uid
               WHERE n.resolved_at IS NULL AND $audSql
               GROUP BY n.severity",
-            [':uid' => notification_user_id()] + $audArgs
+            [':uid' => $uid] + $audArgs
         );
         foreach ($rows as $r) {
             $out[$r['severity']] = (int) $r['n'];
@@ -758,7 +766,8 @@ function notifications_summary(): array
     } catch (Throwable $e) {
         // A dashboard with no counts beats a dashboard with no dashboard.
     }
-    return $out;
+    $memoUid = $uid;
+    return $memo = $out;
 }
 
 /** Mark one notification read for this person. */
@@ -772,6 +781,7 @@ function notification_mark_read(int $id): void
          VALUES (:id, :uid) ON CONFLICT DO NOTHING",
         [':id' => $id, ':uid' => notification_user_id()]
     );
+    notifications_summary(true);
 }
 
 /** Mark everything this person can currently see as read. */
@@ -789,6 +799,7 @@ function notifications_mark_all_read(): int
          ON CONFLICT DO NOTHING"
     );
     $stmt->execute([':uid' => notification_user_id()] + $audArgs);
+    notifications_summary(true);
     return $stmt->rowCount();
 }
 

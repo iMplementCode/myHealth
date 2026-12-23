@@ -102,5 +102,97 @@ foreach ($parts as $segment) {
     }
 }
 
+// ── Default /favicon.ico fallback (prevents 404 worker churn) ──
+if ($lower === '/favicon.ico' && !is_file(__DIR__ . '/favicon.ico')) {
+    header('Content-Type: image/svg+xml; charset=utf-8');
+    header('Cache-Control: public, max-age=604800');
+    header('X-Content-Type-Options: nosniff');
+    if (($_SERVER['REQUEST_METHOD'] ?? 'GET') !== 'HEAD') {
+        echo '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48"><rect x="2" y="2" width="44" height="44" rx="14" fill="#061317" stroke="#2dd4bf" stroke-width="3"/><path d="M10 24h7l2.6-6 4 12 2.8-6H38" fill="none" stroke="#5eead4" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+    }
+    return true;
+}
+
+// ── Fast immutable caching & pre-cached gzip for /assets/* ──
+// PHP's built-in server sends no Cache-Control or Content-Encoding
+// of its own, forcing browsers to re-download uncompressed CSS/JS.
+if (str_starts_with($lower, '/assets/')
+    && preg_match('/\.(css|js|svg|png|jpe?g|webp|gif|ico|woff2?)$/i', $lower, $extMatch)) {
+    $assetsRoot = realpath(__DIR__ . '/assets');
+    $candidate  = realpath(__DIR__ . $clean);
+    if ($assetsRoot !== false && $candidate !== false
+        && str_starts_with($candidate, $assetsRoot . DIRECTORY_SEPARATOR)
+        && is_file($candidate)) {
+        $ext   = strtolower($extMatch[1]);
+        $mimes = [
+            'css'   => 'text/css; charset=utf-8',
+            'js'    => 'application/javascript; charset=utf-8',
+            'svg'   => 'image/svg+xml; charset=utf-8',
+            'png'   => 'image/png',
+            'jpg'   => 'image/jpeg',
+            'jpeg'  => 'image/jpeg',
+            'webp'  => 'image/webp',
+            'gif'   => 'image/gif',
+            'ico'   => 'image/x-icon',
+            'woff'  => 'font/woff',
+            'woff2' => 'font/woff2',
+        ];
+        $mtime = (int) filemtime($candidate);
+        $size  = (int) filesize($candidate);
+        $etag  = '"' . dechex($mtime) . '-' . dechex($size) . '"';
+        $cache = !empty($_GET['v'])
+            ? 'public, max-age=31536000, immutable'
+            : 'public, max-age=3600';
+
+        header('Content-Type: ' . ($mimes[$ext] ?? 'application/octet-stream'));
+        header('Cache-Control: ' . $cache);
+        header('ETag: ' . $etag);
+        header('X-Content-Type-Options: nosniff');
+
+        $compressible = in_array($ext, ['css', 'js', 'svg'], true);
+        if ($compressible) {
+            header('Vary: Accept-Encoding');
+        }
+
+        $ifNoneMatch = (string) ($_SERVER['HTTP_IF_NONE_MATCH'] ?? '');
+        if ($ifNoneMatch !== '' && str_contains($ifNoneMatch, $etag)) {
+            http_response_code(304);
+            return true;
+        }
+
+        $isHead = strtoupper((string) ($_SERVER['REQUEST_METHOD'] ?? 'GET')) === 'HEAD';
+        $acceptGzip = $compressible
+            && function_exists('gzencode')
+            && str_contains((string) ($_SERVER['HTTP_ACCEPT_ENCODING'] ?? ''), 'gzip');
+
+        if ($acceptGzip) {
+            $gzCache = rtrim(sys_get_temp_dir(), '/\\') . DIRECTORY_SEPARATOR
+                     . 'myhealth_asset_' . md5($candidate . '|' . $mtime . '|' . $size) . '.gz';
+            $gz = is_file($gzCache) ? @file_get_contents($gzCache) : false;
+            if ($gz === false) {
+                $raw = (string) file_get_contents($candidate);
+                $gz  = gzencode($raw, 6);
+                if (is_string($gz)) {
+                    @file_put_contents($gzCache, $gz);
+                }
+            }
+            if (is_string($gz)) {
+                header('Content-Encoding: gzip');
+                header('Content-Length: ' . strlen($gz));
+                if (!$isHead) {
+                    echo $gz;
+                }
+                return true;
+            }
+        }
+
+        header('Content-Length: ' . $size);
+        if (!$isHead) {
+            readfile($candidate);
+        }
+        return true;
+    }
+}
+
 // ── Everything else is served as it would be without a router ──
 return false;

@@ -228,11 +228,7 @@ function public_auth_portal_open(string $pageTitle, string $activeMode = 'login'
 </head>
 
 <body class="mh-public mh-portal-body">
-    <div class="mh-aurora" aria-hidden="true">
-        <span class="mh-orb mh-orb--1"></span>
-        <span class="mh-orb mh-orb--2"></span>
-        <span class="mh-orb mh-orb--3"></span>
-    </div>
+    <div class="mh-aurora" aria-hidden="true"></div>
 
     <div class="mh-portal-split">
 

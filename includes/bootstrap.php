@@ -49,13 +49,16 @@ require_once __DIR__ . '/security.php';
 require_once __DIR__ . '/session_store.php';
 require_once __DIR__ . '/cache.php';
 require_once __DIR__ . '/auth.php';
-require_once __DIR__ . '/company.php';
-require_once __DIR__ . '/mailer.php';
-require_once __DIR__ . '/two_factor.php';
-require_once __DIR__ . '/lookup.php';
-require_once __DIR__ . '/notifications.php';
-require_once __DIR__ . '/hr.php';
-require_once __DIR__ . '/leave.php';
+
+if (!defined('APP_PUBLIC_STATELESS')) {
+    require_once __DIR__ . '/company.php';
+    require_once __DIR__ . '/mailer.php';
+    require_once __DIR__ . '/two_factor.php';
+    require_once __DIR__ . '/lookup.php';
+    require_once __DIR__ . '/notifications.php';
+    require_once __DIR__ . '/hr.php';
+    require_once __DIR__ . '/leave.php';
+}
 
 /*
  * The order below is the order it has to be in.
@@ -66,7 +69,9 @@ require_once __DIR__ . '/leave.php';
  *     wire in the clear
  *  3. say what the browser may run, before a byte of body is sent
  *  4. put sessions in the database, before one is started
- *  5. start the session
+ *  5. start the session (skipped on stateless public pages when the
+ *     visitor carries neither a session nor a remember-me cookie,
+ *     avoiding any DB connection or anonymous session row write)
  */
 // Before anything that can fail. PHP's own answer to an uncaught
 // error is an empty 500 — "This page isn't working" — which tells
@@ -77,19 +82,38 @@ errors_install();
 security_firewall();
 security_force_https();
 security_headers();
-session_store_install();
 
-auth_start_session();
-auth_revalidate_session();
+$skipAnonymousSession = defined('APP_PUBLIC_STATELESS')
+    && empty($_COOKIE[SESSION_NAME])
+    && empty($_COOKIE[REMEMBER_COOKIE]);
+
+if (!$skipAnonymousSession) {
+    session_store_install();
+    auth_start_session();
+    auth_revalidate_session();
+}
 
 // An authenticated page is nobody else's to cache. Static assets
 // are served by the web server and are unaffected — they are the
 // part a CDN should be holding.
 security_no_store();
 
+// Compress stateless public HTML pages (landing & access overview) ~80%
+// over the wire without touching authenticated PDF/CSV binary endpoints.
+if (defined('APP_PUBLIC_STATELESS')
+    && PHP_SAPI !== 'cli'
+    && !headers_sent()
+    && !ini_get('zlib.output_compression')
+    && function_exists('ob_gzhandler')
+    && str_contains((string) ($_SERVER['HTTP_ACCEPT_ENCODING'] ?? ''), 'gzip')) {
+    ob_start('ob_gzhandler');
+}
+
 // Expire old sessions, spent rate-limit windows and stale cache
 // rows, occasionally, so a system with no cron still tidies up.
-security_gc_maybe();
+if (!$skipAnonymousSession) {
+    security_gc_maybe();
+}
 
 /*
  * Default deny.

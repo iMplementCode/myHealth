@@ -142,14 +142,12 @@
                 if (on && !prefersReduced) {
                     p.style.transition = 'none';
                     p.classList.remove('is-prev');
-                    p.style.transform = dir === 'next' ? 'translate3d(22px, 0, 0) scale(0.986)' : 'translate3d(-22px, 0, 0) scale(0.986)';
+                    p.style.transform = dir === 'next' ? 'translate3d(22px, 0, 0) scale(0.988)' : 'translate3d(-22px, 0, 0) scale(0.988)';
                     p.style.opacity = '0';
-                    p.style.filter = 'blur(3px)';
                     void p.offsetWidth;
                     p.style.transition = '';
                     p.style.transform = '';
                     p.style.opacity = '';
-                    p.style.filter = '';
                 }
                 p.classList.toggle('is-active', on);
                 p.classList.toggle('is-prev', !on && i === prevIdx);
@@ -175,9 +173,19 @@
             });
         });
 
+        let deckInView = true;
+        if ('IntersectionObserver' in window) {
+            const deckIo = new IntersectionObserver((entries) => {
+                entries.forEach((entry) => {
+                    deckInView = entry.isIntersecting;
+                });
+            }, { threshold: 0.05 });
+            deckIo.observe(deck);
+        }
+
         if (!prefersReduced && tabs.length > 1) {
             deckTimer = setInterval(() => {
-                if (!userLocked && !deck.matches(':hover')) {
+                if (deckInView && !document.hidden && !userLocked && !deck.matches(':hover')) {
                     showTab((activeIdx + 1) % tabs.length);
                 }
             }, 6500);
@@ -239,14 +247,12 @@
                 } else if (i === current) {
                     if (!prefersReduced) {
                         s.style.transition = 'none';
-                        s.style.transform = dir === 'next' ? 'translate3d(26px, 0, 0) scale(0.98)' : 'translate3d(-26px, 0, 0) scale(0.98)';
+                        s.style.transform = dir === 'next' ? 'translate3d(24px, 0, 0) scale(0.982)' : 'translate3d(-24px, 0, 0) scale(0.982)';
                         s.style.opacity = '0';
-                        s.style.filter = 'blur(4px)';
                         void s.offsetWidth;
                         s.style.transition = '';
                         s.style.transform = '';
                         s.style.opacity = '';
-                        s.style.filter = '';
                     }
                     s.classList.add('is-active');
                 }
@@ -358,7 +364,19 @@
         });
     }
 
-    /* ── 7. Scroll Reveals & Animated Metric Count-Up ────── */
+    /* ── 7. Offscreen Animation Pause & Scroll Reveals ───── */
+    if (!prefersReduced && 'IntersectionObserver' in window) {
+        const animZones = document.querySelectorAll('.mh-hero, .mh-sec-radar, .mh-cta-banner');
+        if (animZones.length) {
+            const animIo = new IntersectionObserver((entries) => {
+                entries.forEach((entry) => {
+                    entry.target.classList.toggle('is-offscreen', !entry.isIntersecting);
+                });
+            }, { threshold: 0.01 });
+            animZones.forEach((z) => animIo.observe(z));
+        }
+    }
+
     const reveals = Array.from(document.querySelectorAll('[data-reveal]'));
     if (reveals.length && !prefersReduced && 'IntersectionObserver' in window) {
         document.documentElement.classList.add('mh-js-ready');

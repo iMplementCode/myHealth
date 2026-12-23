@@ -1054,10 +1054,28 @@ function pending_migrations(): array
     if ($pending !== null) {
         return $pending;
     }
-    $pending = [];
 
     $dir = BASE_PATH . '/database_structure/migrations';
-    if (!is_dir($dir) || !table_exists('schema_migrations')) {
+    if (!is_dir($dir)) {
+        return $pending = [];
+    }
+
+    // Reuse a short session cache (120s, invalidated immediately if the
+    // migrations folder mtime changes) so admins do not pay a directory
+    // glob + DB round-trip on every single page view.
+    $dirMtime = (int) @filemtime($dir);
+    $now      = time();
+    if (session_status() === PHP_SESSION_ACTIVE
+        && isset($_SESSION['_pending_mig_cache'])
+        && is_array($_SESSION['_pending_mig_cache'])) {
+        $c = $_SESSION['_pending_mig_cache'];
+        if (($c['mtime'] ?? 0) === $dirMtime && ($now - ($c['ts'] ?? 0)) < 120 && is_array($c['list'] ?? null)) {
+            return $pending = $c['list'];
+        }
+    }
+
+    $pending = [];
+    if (!table_exists('schema_migrations')) {
         return $pending;
     }
 
@@ -1077,5 +1095,14 @@ function pending_migrations(): array
         }
     }
     sort($pending);
+
+    if (session_status() === PHP_SESSION_ACTIVE) {
+        $_SESSION['_pending_mig_cache'] = [
+            'mtime' => $dirMtime,
+            'ts'    => $now,
+            'list'  => $pending,
+        ];
+    }
+
     return $pending;
 }

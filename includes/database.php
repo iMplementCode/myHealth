@@ -80,24 +80,17 @@ final class Database
         $pdo = new PDO($dsn, DB_USER, DB_PASS, $options);
 
         // Align the database session with the application timezone
-        // so CURRENT_DATE and timestamptz::date agree with PHP's
-        // idea of "today". Without this a sale recorded at 01:00
-        // EAT lands on the previous day when the server runs UTC,
-        // which silently skews the daily dashboard figures.
-        $tz   = date_default_timezone_get();
-        $stmt = $pdo->prepare('SET TIME ZONE ' . $pdo->quote($tz));
-        $stmt->execute();
-
-        // Bound runaway web queries and lock waits so a slow report or
-        // contested row cannot exhaust all PHP workers (CLI migrations
-        // remain unbounded so large schema changes never time out).
+        // and bound runaway web queries in ONE single SQL round-trip
+        // instead of four separate SET round-trips on every request.
+        $tz  = date_default_timezone_get();
+        $sql = 'SET TIME ZONE ' . $pdo->quote($tz) . "; SET application_name = 'myhealth'";
         if (PHP_SAPI !== 'cli') {
             $stmtTimeout = max(1000, (int) env('DB_STATEMENT_TIMEOUT_MS', '15000'));
             $lockTimeout = max(500, (int) env('DB_LOCK_TIMEOUT_MS', '5000'));
-            $pdo->exec('SET statement_timeout = ' . $stmtTimeout);
-            $pdo->exec('SET lock_timeout = ' . $lockTimeout);
+            $sql .= '; SET statement_timeout = ' . $stmtTimeout
+                  . '; SET lock_timeout = ' . $lockTimeout;
         }
-        $pdo->exec("SET application_name = 'myhealth'");
+        $pdo->exec($sql);
 
         return self::$instance = $pdo;
     }

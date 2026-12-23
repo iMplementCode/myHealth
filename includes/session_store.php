@@ -61,6 +61,9 @@ final class PostgresSessionHandler implements SessionHandlerInterface, SessionUp
                 [':id' => $id, ':idle' => (string) (SESSION_ABSOLUTE_LIFETIME + 3600)]
             );
         } catch (Throwable $e) {
+            if ($e instanceof PDOException && (string) $e->getCode() === '42P01') {
+                @unlink(session_store_marker_path());
+            }
             error_log('[SESSION] read failed: ' . $e->getMessage());
             return '';
         }
@@ -153,6 +156,13 @@ final class PostgresSessionHandler implements SessionHandlerInterface, SessionUp
     }
 }
 
+/** Temp-dir marker path once `sessions` table is confirmed present for this DB. */
+function session_store_marker_path(): string
+{
+    $key = substr(hash('sha256', DB_HOST . '|' . DB_PORT . '|' . DB_NAME), 0, 16);
+    return rtrim(sys_get_temp_dir(), '/\\') . DIRECTORY_SEPARATOR . 'myhealth_sess_ready_' . $key;
+}
+
 /**
  * Install the handler, if the table is there to hold it.
  *
@@ -169,8 +179,12 @@ function session_store_install(): bool
     if (!filter_var(env('SESSION_DRIVER_DB', 'true'), FILTER_VALIDATE_BOOL)) {
         return $installed = false;
     }
-    if (!function_exists('table_exists') || !table_exists('sessions')) {
-        return $installed = false;
+    $marker = session_store_marker_path();
+    if (!is_file($marker)) {
+        if (!function_exists('table_exists') || !table_exists('sessions')) {
+            return $installed = false;
+        }
+        @file_put_contents($marker, '1');
     }
     try {
         session_set_save_handler(new PostgresSessionHandler(), true);
