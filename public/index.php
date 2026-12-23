@@ -90,7 +90,7 @@ $year = date('Y');
 
                     <p class="mh-hero-lead mh-rise mh-rise-2">
                         From first triage vitals and inpatient ward rounds to verified lab reports,
-                        oldest-expiry FEFO dispensing, SHA claims and IFRS financial statements —
+                        oldest-expiry FEFO dispensing, SHA claims and IFRS financial statements&nbsp;&mdash;
                         <strong><?= e(APP_NAME) ?></strong> runs your entire facility on one living patient chart.
                     </p>
 
