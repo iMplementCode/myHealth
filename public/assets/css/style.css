@@ -1448,35 +1448,35 @@ a.mini-card:hover { border-color: var(--primary); }
 @keyframes palettePopIn {
     0% {
         opacity: 0;
-        transform: translateY(-20px) scale(0.93);
-    }
-    68% {
-        opacity: 1;
-        transform: translateY(2px) scale(1.008);
+        transform: translate3d(0, -18px, 0) scale(0.955);
+        filter: blur(4px);
     }
     100% {
         opacity: 1;
-        transform: translateY(0) scale(1);
+        transform: translate3d(0, 0, 0) scale(1);
+        filter: blur(0);
     }
 }
 @keyframes palettePopOut {
     0% {
         opacity: 1;
-        transform: translateY(0) scale(1);
+        transform: translate3d(0, 0, 0) scale(1);
+        filter: blur(0);
     }
     100% {
         opacity: 0;
-        transform: translateY(-12px) scale(0.95);
+        transform: translate3d(0, -10px, 0) scale(0.965);
+        filter: blur(3px);
     }
 }
 @keyframes paletteRowIn {
     0% {
         opacity: 0;
-        transform: translateY(7px);
+        transform: translate3d(0, 8px, 0);
     }
     100% {
         opacity: 1;
-        transform: translateY(0);
+        transform: translate3d(0, 0, 0);
     }
 }
 
@@ -1484,7 +1484,7 @@ a.mini-card:hover { border-color: var(--primary); }
     position: fixed;
     inset: 0;
     z-index: 1200;              /* over the page, under nothing else */
-    background: rgba(8, 22, 27, 0.48);
+    background: rgba(8, 22, 27, 0.46);
     backdrop-filter: blur(0px);
     -webkit-backdrop-filter: blur(0px);
     display: flex;
@@ -1492,23 +1492,23 @@ a.mini-card:hover { border-color: var(--primary); }
     align-items: flex-start;
     padding: 9vh 16px 16px;
     opacity: 0;
-    transition: opacity 220ms cubic-bezier(0.22, 1, 0.36, 1),
-                backdrop-filter 240ms ease,
-                -webkit-backdrop-filter 240ms ease;
+    transition: opacity 280ms cubic-bezier(0.22, 1, 0.36, 1),
+                backdrop-filter 320ms cubic-bezier(0.22, 1, 0.36, 1),
+                -webkit-backdrop-filter 320ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 .palette[hidden] { display: none; }
 .palette.is-open {
     opacity: 1;
-    backdrop-filter: blur(8px);
-    -webkit-backdrop-filter: blur(8px);
+    backdrop-filter: blur(9px);
+    -webkit-backdrop-filter: blur(9px);
 }
 .palette.is-closing {
     opacity: 0;
     backdrop-filter: blur(0px);
     -webkit-backdrop-filter: blur(0px);
-    transition: opacity 170ms cubic-bezier(0.4, 0, 1, 1),
-                backdrop-filter 170ms ease,
-                -webkit-backdrop-filter 170ms ease;
+    transition: opacity 210ms cubic-bezier(0.32, 0, 0.67, 0),
+                backdrop-filter 210ms ease,
+                -webkit-backdrop-filter 210ms ease;
 }
 body.palette-open { overflow: hidden; }
 
@@ -1524,17 +1524,17 @@ body.palette-open { overflow: hidden; }
     flex-direction: column;
     transform-origin: center top;
     opacity: 0;
-    transform: translateY(-20px) scale(0.93);
-    will-change: transform, opacity;
+    transform: translate3d(0, -18px, 0) scale(0.955);
+    will-change: transform, opacity, filter;
 }
 html[data-theme="dark"] .palette-panel {
     box-shadow: 0 28px 72px rgba(0, 0, 0, 0.65), 0 0 0 1px rgba(45, 212, 191, 0.14);
 }
 .palette.is-open .palette-panel {
-    animation: palettePopIn 320ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    animation: palettePopIn 380ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
 }
 .palette.is-closing .palette-panel {
-    animation: palettePopOut 170ms cubic-bezier(0.4, 0, 1, 1) forwards;
+    animation: palettePopOut 210ms cubic-bezier(0.32, 0, 0.67, 0) forwards;
 }
 
 .palette-search-wrap {
@@ -1750,7 +1750,7 @@ html[data-theme="dark"] .palette-cat-pill--org.is-active      { background: #38b
     transition: background-color 120ms ease, border-color 120ms ease, transform 120ms ease;
 }
 .palette-row.is-entering {
-    animation: paletteRowIn 240ms cubic-bezier(0.16, 1, 0.3, 1) both;
+    animation: paletteRowIn 300ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 /* One highlight, driven by the keyboard, and hovering moves it —
    so the mouse and the arrow keys never disagree about what Enter

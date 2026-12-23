@@ -439,7 +439,7 @@
         closeTimer = setTimeout(() => {
             box.hidden = true;
             box.classList.remove('is-closing');
-        }, 190);
+        }, 220);
     }
 
     function typing(el) {

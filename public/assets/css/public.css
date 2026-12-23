@@ -39,6 +39,8 @@
     --pub-grid-dot:    rgba(94, 234, 212, 0.085);
     --pub-max:         1220px;
     --ease-spring:     cubic-bezier(0.16, 1, 0.3, 1);
+    --ease-smooth:     cubic-bezier(0.22, 1, 0.36, 1);
+    --ease-silk:       cubic-bezier(0.25, 1, 0.5, 1);
 
     /* Harmonize app tokens inside public pages */
     --primary:         #2dd4bf;
@@ -54,7 +56,42 @@
     overflow-x: hidden;
     line-height: 1.55;
     -webkit-font-smoothing: antialiased;
-    transition: background-color 0.28s ease, color 0.28s ease;
+    transition: background-color 0.42s var(--ease-smooth), color 0.42s var(--ease-smooth);
+}
+
+/* Harmonized cross-fade across all surfaces during Night Shift <-> Clinical Day switch */
+html.mh-theme-switching .mh-public,
+html.mh-theme-switching .mh-public .mh-portal-visual,
+html.mh-theme-switching .mh-public .mh-portal-form-pane,
+html.mh-theme-switching .mh-public .mh-portal-card,
+html.mh-theme-switching .mh-public .mh-slide,
+html.mh-theme-switching .mh-public .mh-role-detail,
+html.mh-theme-switching .mh-public .mh-role-btn,
+html.mh-theme-switching .mh-public .mh-role-glide,
+html.mh-theme-switching .mh-public .mh-access-steps li,
+html.mh-theme-switching .mh-public .mh-top-pill,
+html.mh-theme-switching .mh-public .mh-status-pill,
+html.mh-theme-switching .mh-public .mh-theme-btn,
+html.mh-theme-switching .mh-public .mh-header,
+html.mh-theme-switching .mh-public .mh-command-deck,
+html.mh-theme-switching .mh-public .mh-subcard,
+html.mh-theme-switching .mh-public .mh-patient-banner,
+html.mh-theme-switching .mh-public .mh-vital-tile,
+html.mh-theme-switching .mh-public .mh-mini-queue li,
+html.mh-theme-switching .mh-public .mh-fefo-row,
+html.mh-theme-switching .mh-public .mh-bed,
+html.mh-theme-switching .mh-public .mh-bento-card,
+html.mh-theme-switching .mh-public .mh-metric-card,
+html.mh-theme-switching .mh-public .mh-journey-step,
+html.mh-theme-switching .mh-public .mh-sec-item,
+html.mh-theme-switching .mh-public .mh-sec-radar,
+html.mh-theme-switching .mh-public .mh-cta-banner,
+html.mh-theme-switching .mh-public .form-control {
+    transition: background-color 420ms var(--ease-smooth),
+                background 420ms var(--ease-smooth),
+                color 380ms var(--ease-smooth),
+                border-color 420ms var(--ease-smooth),
+                box-shadow 420ms var(--ease-smooth) !important;
 }
 
 /* ─── Clinical Day Mode (html[data-theme="light"]) ──────── */
@@ -149,31 +186,32 @@ html[data-theme="light"] .mh-orb {
 
 /* Live ECG Heartbeat Motion */
 .mh-ecg-pulse {
-    stroke-dasharray: 140 520;
-    stroke-dashoffset: 660;
-    animation: mhEcgSweep 3.4s linear infinite;
+    stroke-dasharray: 155 565;
+    stroke-dashoffset: 720;
+    animation: mhEcgSweep 3.6s linear infinite;
+    will-change: stroke-dashoffset;
 }
 @keyframes mhEcgSweep {
-    0%   { stroke-dashoffset: 660; }
+    0%   { stroke-dashoffset: 720; }
     100% { stroke-dashoffset: 0; }
 }
 
 .mh-pulse-ring {
     transform-origin: 356px 27px;
-    animation: mhPulseRing 2.2s ease-out infinite;
+    animation: mhPulseRing 2.6s cubic-bezier(0.22, 1, 0.36, 1) infinite;
 }
 @keyframes mhPulseRing {
-    0%   { opacity: 0.7; transform: scale(0.8); }
-    70%  { opacity: 0.1; transform: scale(1.7); }
-    100% { opacity: 0; transform: scale(1.8); }
+    0%   { opacity: 0.72; transform: scale(0.8); }
+    70%  { opacity: 0.12; transform: scale(1.75); }
+    100% { opacity: 0; transform: scale(1.85); }
 }
 
 /* Entrance animations */
 @keyframes mhRiseIn {
-    from { opacity: 0; transform: translateY(18px); }
-    to   { opacity: 1; transform: translateY(0); }
+    from { opacity: 0; transform: translate3d(0, 18px, 0); }
+    to   { opacity: 1; transform: translate3d(0, 0, 0); }
 }
-.mh-rise   { animation: mhRiseIn 0.72s var(--ease-spring) both; }
+.mh-rise   { animation: mhRiseIn 0.78s var(--ease-smooth) both; }
 .mh-rise-1 { animation-delay: 0.06s; }
 .mh-rise-2 { animation-delay: 0.14s; }
 .mh-rise-3 { animation-delay: 0.22s; }
@@ -182,12 +220,13 @@ html[data-theme="light"] .mh-orb {
 /* Scroll reveal (opt-in once JS adds .mh-js-ready to <html>) */
 html.mh-js-ready [data-reveal] {
     opacity: 0;
-    transform: translateY(22px);
-    transition: opacity 0.65s var(--ease-spring), transform 0.65s var(--ease-spring);
+    transform: translate3d(0, 22px, 0);
+    transition: opacity 0.74s var(--ease-smooth), transform 0.78s var(--ease-smooth);
+    will-change: transform, opacity;
 }
 html.mh-js-ready [data-reveal].is-visible {
     opacity: 1;
-    transform: translateY(0);
+    transform: translate3d(0, 0, 0);
 }
 
 /* ─── Brand Lockup & Theme Toggle ───────────────────────── */
@@ -234,6 +273,7 @@ html.mh-js-ready [data-reveal].is-visible {
 }
 
 .mh-theme-btn {
+    position: relative;
     width: 36px;
     height: 36px;
     border-radius: 10px;
@@ -243,17 +283,39 @@ html.mh-js-ready [data-reveal].is-visible {
     display: inline-grid;
     place-items: center;
     cursor: pointer;
-    transition: border-color 0.18s ease, color 0.18s ease, transform 0.18s ease;
+    overflow: hidden;
+    transition: border-color 0.24s var(--ease-smooth), color 0.24s var(--ease-smooth), transform 0.28s var(--ease-smooth), box-shadow 0.28s var(--ease-smooth);
 }
 .mh-theme-btn:hover {
     border-color: var(--pub-border-hi);
     color: var(--pub-teal-hi);
     transform: translateY(-1px);
+    box-shadow: 0 6px 16px rgba(20, 184, 166, 0.14);
 }
-.mh-theme-ic--moon { display: none; }
-.mh-theme-ic--sun  { display: inline-flex; }
-html[data-theme="light"] .mh-theme-ic--sun  { display: none; }
-html[data-theme="light"] .mh-theme-ic--moon { display: inline-flex; }
+.mh-theme-btn:active { transform: scale(0.93); }
+.mh-theme-ic {
+    position: absolute;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    transition: opacity 0.32s var(--ease-smooth), transform 0.42s var(--ease-smooth);
+}
+.mh-theme-ic--sun {
+    opacity: 1;
+    transform: rotate(0deg) scale(1);
+}
+.mh-theme-ic--moon {
+    opacity: 0;
+    transform: rotate(-75deg) scale(0.55);
+}
+html[data-theme="light"] .mh-theme-ic--sun {
+    opacity: 0;
+    transform: rotate(75deg) scale(0.55);
+}
+html[data-theme="light"] .mh-theme-ic--moon {
+    opacity: 1;
+    transform: rotate(0deg) scale(1);
+}
 
 /* ─── Typography & Magnetic Buttons ─────────────────────── */
 .mh-container {
@@ -515,12 +577,29 @@ html[data-theme="light"] .mh-deck-chrome {
     background: rgba(15, 118, 110, 0.04);
 }
 .mh-deck-tabs {
+    position: relative;
     display: flex;
     flex-wrap: wrap;
     gap: 6px;
 }
+.mh-deck-glide {
+    position: absolute;
+    top: 0;
+    left: 0;
+    z-index: 0;
+    border-radius: 10px;
+    background: var(--pub-teal-dim);
+    border: 1px solid var(--pub-border-hi);
+    box-shadow: 0 3px 12px rgba(20, 184, 166, 0.14);
+    pointer-events: none;
+    will-change: transform, width, height;
+}
+.mh-deck-glide.is-ready {
+    transition: transform 400ms var(--ease-smooth), width 400ms var(--ease-smooth), height 400ms var(--ease-smooth);
+}
 .mh-deck-tab {
     position: relative;
+    z-index: 1;
     display: inline-flex;
     align-items: center;
     gap: 7px;
@@ -532,16 +611,20 @@ html[data-theme="light"] .mh-deck-chrome {
     font-size: 12.5px;
     font-weight: 650;
     cursor: pointer;
-    transition: color 0.18s ease, background 0.18s ease, border-color 0.18s ease;
+    transition: color 0.24s var(--ease-smooth), background-color 0.24s var(--ease-smooth), border-color 0.24s var(--ease-smooth);
 }
 .mh-deck-tab:hover {
     color: var(--pub-ink);
-    background: var(--pub-teal-dim);
+    background: rgba(20, 184, 166, 0.06);
 }
 .mh-deck-tab.is-active {
     color: var(--pub-teal-hi);
     background: var(--pub-teal-dim);
     border-color: var(--pub-border-hi);
+}
+.mh-deck-tabs.has-glide .mh-deck-tab.is-active {
+    background: transparent;
+    border-color: transparent;
 }
 .mh-deck-live-pill {
     display: inline-flex;
@@ -553,21 +636,58 @@ html[data-theme="light"] .mh-deck-chrome {
 }
 
 .mh-deck-panels {
+    display: grid;
+    grid-template-columns: 1fr;
     padding: 24px;
+    overflow: hidden;
 }
 .mh-deck-panel {
-    display: none;
-    animation: mhPanelFade 0.42s var(--ease-spring) both;
-}
-.mh-deck-panel.is-active {
+    grid-area: 1 / 1;
     display: grid;
     grid-template-columns: minmax(0, 1.15fr) minmax(0, 0.85fr);
     gap: 20px;
     align-items: stretch;
+    opacity: 0;
+    visibility: hidden;
+    pointer-events: none;
+    transform: translate3d(20px, 0, 0) scale(0.986);
+    filter: blur(3px);
+    will-change: transform, opacity, filter;
+    transition: opacity 460ms var(--ease-smooth),
+                transform 540ms var(--ease-smooth),
+                filter 460ms var(--ease-smooth),
+                visibility 0s linear 540ms;
 }
-@keyframes mhPanelFade {
-    from { opacity: 0; transform: translateY(10px) scale(0.992); }
-    to   { opacity: 1; transform: translateY(0) scale(1); }
+[data-deck-dir="prev"] .mh-deck-panel:not(.is-active) {
+    transform: translate3d(-20px, 0, 0) scale(0.986);
+}
+.mh-deck-panel.is-prev {
+    transform: translate3d(-18px, 0, 0) scale(0.986);
+}
+[data-deck-dir="prev"] .mh-deck-panel.is-prev {
+    transform: translate3d(18px, 0, 0) scale(0.986);
+}
+.mh-deck-panel.is-active {
+    opacity: 1;
+    visibility: visible;
+    pointer-events: auto;
+    transform: translate3d(0, 0, 0) scale(1);
+    filter: blur(0);
+    z-index: 2;
+    transition: opacity 480ms var(--ease-smooth),
+                transform 560ms var(--ease-smooth),
+                filter 480ms var(--ease-smooth),
+                visibility 0s linear 0s;
+}
+.mh-deck-panel .mh-subcard {
+    transition: transform 520ms var(--ease-smooth), opacity 460ms var(--ease-smooth);
+}
+.mh-deck-panel:not(.is-active) .mh-subcard:nth-child(2) {
+    transform: translate3d(10px, 0, 0);
+}
+.mh-deck-panel.is-active .mh-subcard:nth-child(2) {
+    transform: translate3d(0, 0, 0);
+    transition-delay: 55ms;
 }
 
 .mh-subcard {
@@ -799,7 +919,10 @@ html[data-theme="light"] .mh-patient-avatar { color: #ffffff; }
 .mh-spline-line {
     stroke-dasharray: 460;
     stroke-dashoffset: 0;
-    animation: mhLineDraw 1.6s var(--ease-spring) both;
+    animation: mhLineDraw 1.5s var(--ease-smooth) both;
+}
+.mh-spline-line.is-drawing {
+    animation: mhLineDraw 1.35s var(--ease-smooth) both;
 }
 @keyframes mhLineDraw {
     from { stroke-dashoffset: 460; }
@@ -1255,27 +1378,71 @@ html[data-theme="light"] .mh-portal-visual {
 }
 .mh-carousel-stage {
     position: relative;
-    min-height: 256px;
+    display: grid;
+    grid-template-columns: 1fr;
+    align-items: stretch;
 }
 .mh-slide {
-    display: none;
+    grid-area: 1 / 1;
+    display: flex;
     background: var(--pub-surface);
     border: 1px solid var(--pub-border);
     border-radius: 18px;
     padding: 20px 22px;
     box-shadow: var(--pub-shadow);
     backdrop-filter: blur(14px);
+    -webkit-backdrop-filter: blur(14px);
     flex-direction: column;
+    justify-content: space-between;
     gap: 14px;
-    animation: mhSlideEnter 0.45s var(--ease-spring) both;
+    opacity: 0;
+    visibility: hidden;
+    pointer-events: none;
+    transform: translate3d(24px, 0, 0) scale(0.98);
+    filter: blur(4px);
+    will-change: transform, opacity, filter;
+    transition: opacity 560ms var(--ease-smooth),
+                transform 640ms var(--ease-smooth),
+                filter 540ms var(--ease-smooth),
+                visibility 0s linear 640ms;
+}
+.mh-carousel[data-dir="prev"] .mh-slide:not(.is-active):not(.is-exiting-right) {
+    transform: translate3d(-24px, 0, 0) scale(0.98);
+}
+.mh-slide.is-exiting-left {
+    opacity: 0;
+    visibility: hidden;
+    transform: translate3d(-24px, 0, 0) scale(0.98);
+    filter: blur(4px);
+    z-index: 1;
+}
+.mh-slide.is-exiting-right {
+    opacity: 0;
+    visibility: hidden;
+    transform: translate3d(24px, 0, 0) scale(0.98);
+    filter: blur(4px);
+    z-index: 1;
 }
 .mh-slide.is-active {
-    display: flex;
+    opacity: 1;
+    visibility: visible;
+    pointer-events: auto;
+    transform: translate3d(0, 0, 0) scale(1);
+    filter: blur(0);
+    z-index: 2;
+    transition: opacity 560ms var(--ease-smooth),
+                transform 640ms var(--ease-smooth),
+                filter 540ms var(--ease-smooth),
+                visibility 0s linear 0s;
 }
-@keyframes mhSlideEnter {
-    from { opacity: 0; transform: translateX(14px) scale(0.99); }
-    to   { opacity: 1; transform: translateX(0) scale(1); }
+/* Subtle child choreography inside active carousel slide */
+.mh-slide > * {
+    transition: transform 560ms var(--ease-smooth), opacity 480ms var(--ease-smooth);
 }
+.mh-slide:not(.is-active) > *:nth-child(2) { transform: translate3d(8px, 0, 0); }
+.mh-slide:not(.is-active) > *:nth-child(3) { transform: translate3d(12px, 0, 0); }
+.mh-slide.is-active > *:nth-child(2) { transform: translate3d(0, 0, 0); transition-delay: 50ms; }
+.mh-slide.is-active > *:nth-child(3) { transform: translate3d(0, 0, 0); transition-delay: 95ms; }
 .mh-slide-head {
     display: flex;
     align-items: center;
@@ -1370,10 +1537,13 @@ html[data-theme="light"] .mh-portal-visual {
     font-size: 12px;
     font-weight: 650;
     color: var(--pub-ink-dim);
-    transition: color 0.18s ease;
+    transition: color 0.28s var(--ease-smooth), transform 0.28s var(--ease-smooth);
 }
-.mh-carousel-tab.is-active .mh-carousel-tab-label,
 .mh-carousel-tab:hover .mh-carousel-tab-label {
+    color: var(--pub-ink);
+    transform: translateY(-1px);
+}
+.mh-carousel-tab.is-active .mh-carousel-tab-label {
     color: var(--pub-ink);
 }
 .mh-carousel-bar {
@@ -1387,19 +1557,21 @@ html[data-theme="light"] .mh-portal-visual {
 .mh-carousel-bar i {
     display: block;
     height: 100%;
-    width: 0%;
+    width: 100%;
+    transform-origin: left center;
+    transform: scaleX(0);
     background: linear-gradient(90deg, var(--pub-teal-hi), var(--pub-sky));
+    will-change: transform;
 }
 .mh-carousel-tab.is-active .mh-carousel-bar i {
-    animation: mhProgressFill 5.5s linear forwards;
+    animation: mhProgressScale var(--carousel-ms, 5500ms) linear forwards;
 }
 .mh-carousel.is-paused .mh-carousel-tab.is-active .mh-carousel-bar i {
-    width: 100%;
-    animation: none;
+    animation-play-state: paused;
 }
-@keyframes mhProgressFill {
-    from { width: 0%; }
-    to   { width: 100%; }
+@keyframes mhProgressScale {
+    from { transform: scaleX(0); }
+    to   { transform: scaleX(1); }
 }
 .mh-sample-caption {
     margin-top: 10px;
@@ -1589,12 +1761,32 @@ html[data-theme="light"] .mh-portal-card .btn-primary {
     margin-bottom: 8px;
 }
 .mh-role-tabs {
+    position: relative;
     display: flex;
     flex-wrap: wrap;
     gap: 6px;
     margin-bottom: 10px;
 }
+.mh-role-glide {
+    position: absolute;
+    top: 0;
+    left: 0;
+    z-index: 0;
+    border-radius: 999px;
+    background: var(--pub-teal-dim);
+    border: 1px solid var(--pub-border-hi);
+    box-shadow: 0 2px 10px rgba(20, 184, 166, 0.15);
+    pointer-events: none;
+    will-change: transform, width, height;
+}
+.mh-role-glide.is-ready {
+    transition: transform 380ms var(--ease-smooth),
+                width 380ms var(--ease-smooth),
+                height 380ms var(--ease-smooth);
+}
 .mh-role-btn {
+    position: relative;
+    z-index: 1;
     padding: 5px 11px;
     border-radius: 999px;
     border: 1px solid var(--pub-border);
@@ -1603,23 +1795,62 @@ html[data-theme="light"] .mh-portal-card .btn-primary {
     font-size: 11.5px;
     font-weight: 650;
     cursor: pointer;
-    transition: border-color 0.16s ease, color 0.16s ease, background 0.16s ease;
+    transition: border-color 0.24s var(--ease-smooth),
+                color 0.24s var(--ease-smooth),
+                background-color 0.24s var(--ease-smooth),
+                transform 0.24s var(--ease-smooth);
 }
-.mh-role-btn:hover { color: var(--pub-ink); border-color: var(--pub-border-hi); }
+.mh-role-btn:hover {
+    color: var(--pub-ink);
+    border-color: var(--pub-border-hi);
+    transform: translateY(-1px);
+}
+.mh-role-btn:active { transform: scale(0.96); }
 .mh-role-btn.is-active {
     background: var(--pub-teal-dim);
     border-color: var(--pub-border-hi);
     color: var(--pub-teal-hi);
 }
+.mh-role-tabs.has-glide .mh-role-btn.is-active {
+    background: transparent;
+    border-color: transparent;
+}
+.mh-role-stage {
+    display: grid;
+    grid-template-columns: 1fr;
+    position: relative;
+}
 .mh-role-detail {
-    padding: 11px 13px;
-    border-radius: 11px;
+    grid-area: 1 / 1;
+    padding: 12px 14px;
+    border-radius: 12px;
     background: var(--pub-input-bg);
     border: 1px solid var(--pub-border);
     font-size: 12px;
     color: var(--pub-ink-soft);
-    line-height: 1.5;
-    animation: mhPanelFade 0.25s var(--ease-spring);
+    line-height: 1.52;
+    opacity: 0;
+    visibility: hidden;
+    pointer-events: none;
+    transform: translate3d(0, 7px, 0) scale(0.988);
+    filter: blur(2px);
+    will-change: transform, opacity, filter;
+    transition: opacity 340ms var(--ease-smooth),
+                transform 400ms var(--ease-smooth),
+                filter 320ms var(--ease-smooth),
+                visibility 0s linear 400ms;
+}
+.mh-role-detail.is-active {
+    opacity: 1;
+    visibility: visible;
+    pointer-events: auto;
+    transform: translate3d(0, 0, 0) scale(1);
+    filter: blur(0);
+    z-index: 1;
+    transition: opacity 360ms var(--ease-smooth),
+                transform 420ms var(--ease-smooth),
+                filter 340ms var(--ease-smooth),
+                visibility 0s linear 0s;
 }
 .mh-role-detail strong {
     display: block;
@@ -1646,6 +1877,16 @@ html[data-theme="light"] .mh-portal-card .btn-primary {
     font-size: 12.5px;
     color: var(--pub-ink-soft);
     line-height: 1.45;
+    animation: mhRiseIn 0.62s var(--ease-smooth) both;
+    transition: border-color 0.26s var(--ease-smooth), transform 0.28s var(--ease-smooth), box-shadow 0.28s var(--ease-smooth);
+}
+.mh-access-steps li:nth-child(1) { animation-delay: 0.08s; }
+.mh-access-steps li:nth-child(2) { animation-delay: 0.16s; }
+.mh-access-steps li:nth-child(3) { animation-delay: 0.24s; }
+.mh-access-steps li:hover {
+    border-color: var(--pub-border-hi);
+    transform: translate3d(3px, 0, 0);
+    box-shadow: 0 6px 18px rgba(15, 118, 110, 0.08);
 }
 .mh-access-steps strong {
     display: block;
@@ -1735,6 +1976,7 @@ html[data-theme="light"] .mh-portal-card .btn-primary {
     .mh-portal-mobile-brand {
         display: flex;
     }
+    .mh-deck-panel,
     .mh-deck-panel.is-active {
         grid-template-columns: 1fr;
     }
@@ -1756,7 +1998,7 @@ html[data-theme="light"] .mh-portal-card .btn-primary {
 @media (max-width: 820px) {
     .mh-nav-toggle { display: inline-flex; }
     .mh-nav-links {
-        display: none;
+        display: flex;
         position: absolute;
         top: calc(100% + 10px);
         left: 0;
@@ -1769,8 +2011,24 @@ html[data-theme="light"] .mh-portal-card .btn-primary {
         align-items: stretch;
         gap: 14px;
         box-shadow: var(--pub-shadow);
+        opacity: 0;
+        visibility: hidden;
+        pointer-events: none;
+        transform: translate3d(0, -10px, 0) scale(0.98);
+        transform-origin: top center;
+        transition: opacity 280ms var(--ease-smooth),
+                    transform 320ms var(--ease-smooth),
+                    visibility 0s linear 320ms;
     }
-    .mh-nav-links.is-open { display: flex; }
+    .mh-nav-links.is-open {
+        opacity: 1;
+        visibility: visible;
+        pointer-events: auto;
+        transform: translate3d(0, 0, 0) scale(1);
+        transition: opacity 280ms var(--ease-smooth),
+                    transform 340ms var(--ease-smooth),
+                    visibility 0s linear 0s;
+    }
     .mh-header { position: relative; }
     .mh-bento--7, .mh-bento--5, .mh-bento--6 { grid-column: span 12; }
     .mh-sec-list { grid-template-columns: 1fr; }
@@ -1794,10 +2052,13 @@ html[data-theme="light"] .mh-portal-card .btn-primary {
 
 @media (prefers-reduced-motion: reduce) {
     .mh-orb, .mh-ecg-pulse, .mh-pulse-ring, .mh-live-dot,
-    .mh-ring--1, .mh-ring--2, .mh-rise, .mh-slide,
-    .mh-deck-panel, .mh-spline-line, .mh-carousel-bar i {
+    .mh-ring--1, .mh-ring--2, .mh-rise, .mh-slide, .mh-slide > *,
+    .mh-deck-panel, .mh-deck-panel .mh-subcard, .mh-spline-line,
+    .mh-carousel-bar i, .mh-role-detail, .mh-role-glide, .mh-deck-glide,
+    .mh-access-steps li, .mh-theme-ic {
         animation: none !important;
         transition: none !important;
+        filter: none !important;
     }
     html.mh-js-ready [data-reveal] {
         opacity: 1 !important;

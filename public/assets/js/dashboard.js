@@ -160,7 +160,7 @@
             if (btn) btn.setAttribute('aria-expanded', collapsed ? 'false' : 'true');
             if (!collapsed && sec.dataset.dashCat === 'finance') {
                 requestAnimationFrame(resizeCharts);
-                setTimeout(resizeCharts, 280);
+                setTimeout(resizeCharts, 380);
             }
         }
 
@@ -186,7 +186,7 @@
 
             if (cat === 'all' || cat === 'finance') {
                 requestAnimationFrame(resizeCharts);
-                setTimeout(resizeCharts, 280);
+                setTimeout(resizeCharts, 380);
             }
             syncToggleAllLabel();
         }

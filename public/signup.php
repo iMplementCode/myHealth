@@ -41,29 +41,31 @@ public_auth_portal_open('Request access', 'signup');
                             <button type="button" class="mh-role-btn" data-role-key="reception" role="tab" aria-selected="false">Reception</button>
                             <button type="button" class="mh-role-btn" data-role-key="manager" role="tab" aria-selected="false">Manager</button>
                         </div>
-                        <div class="mh-role-detail" data-role-panel="clinician">
-                            <strong>Clinician / Doctor</strong>
-                            OPD consultations &amp; triage, patient charts, e-prescriptions, IPD ward admissions, laboratory orders and appointment schedules.
-                        </div>
-                        <div class="mh-role-detail" data-role-panel="pharmacist" hidden>
-                            <strong>Pharmacist</strong>
-                            Dispensing counter, FEFO batch &amp; expiry control, prescriptions fulfillment, controlled drugs register, procurement GRNs and SHA billing.
-                        </div>
-                        <div class="mh-role-detail" data-role-panel="nurse" hidden>
-                            <strong>Nurse</strong>
-                            Triage vitals, allergy capture, IPD ward &amp; bed management, inpatient progress notes, lab tracking and medication reviews.
-                        </div>
-                        <div class="mh-role-detail" data-role-panel="lab" hidden>
-                            <strong>Laboratory Technician</strong>
-                            Lab test catalog, incoming clinical lab orders, result verification and printable A4 diagnostic reports linked to visits.
-                        </div>
-                        <div class="mh-role-detail" data-role-panel="reception" hidden>
-                            <strong>Receptionist</strong>
-                            Patient registration (National ID &amp; SHA), appointments, visit check-in, ward bed availability and counter invoicing/claims.
-                        </div>
-                        <div class="mh-role-detail" data-role-panel="manager" hidden>
-                            <strong>Facility Manager</strong>
-                            Full clinical oversight plus Cash Book, Daily Position, IFRS Balance Sheet, Profit &amp; Loss, Cash Flow, Hospital Analytics and HR/Leave.
+                        <div class="mh-role-stage">
+                            <div class="mh-role-detail is-active" data-role-panel="clinician" role="tabpanel" aria-hidden="false">
+                                <strong>Clinician / Doctor</strong>
+                                OPD consultations &amp; triage, patient charts, e-prescriptions, IPD ward admissions, laboratory orders and appointment schedules.
+                            </div>
+                            <div class="mh-role-detail" data-role-panel="pharmacist" role="tabpanel" aria-hidden="true">
+                                <strong>Pharmacist</strong>
+                                Dispensing counter, FEFO batch &amp; expiry control, prescriptions fulfillment, controlled drugs register, procurement GRNs and SHA billing.
+                            </div>
+                            <div class="mh-role-detail" data-role-panel="nurse" role="tabpanel" aria-hidden="true">
+                                <strong>Nurse</strong>
+                                Triage vitals, allergy capture, IPD ward &amp; bed management, inpatient progress notes, lab tracking and medication reviews.
+                            </div>
+                            <div class="mh-role-detail" data-role-panel="lab" role="tabpanel" aria-hidden="true">
+                                <strong>Laboratory Technician</strong>
+                                Lab test catalog, incoming clinical lab orders, result verification and printable A4 diagnostic reports linked to visits.
+                            </div>
+                            <div class="mh-role-detail" data-role-panel="reception" role="tabpanel" aria-hidden="true">
+                                <strong>Receptionist</strong>
+                                Patient registration (National ID &amp; SHA), appointments, visit check-in, ward bed availability and counter invoicing/claims.
+                            </div>
+                            <div class="mh-role-detail" data-role-panel="manager" role="tabpanel" aria-hidden="true">
+                                <strong>Facility Manager</strong>
+                                Full clinical oversight plus Cash Book, Daily Position, IFRS Balance Sheet, Profit &amp; Loss, Cash Flow, Hospital Analytics and HR/Leave.
+                            </div>
                         </div>
                     </div>
 
